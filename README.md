@@ -53,7 +53,7 @@ VelocityCopy está preparado para **Windows 11** y cuenta con instaladores para 
 2. Descarga el instalador correspondiente a tu equipo cuando esté publicado.
 3. Instálalo y abre VelocityCopy para comenzar.
 
-**Importante:** los instaladores se distribuyen sin firma digital. Windows puede mostrar una advertencia de seguridad; comprueba que el archivo procede de este repositorio. La versión 1.3.0 está preparada en el proyecto, pero no debe considerarse publicada hasta que aparezca en Liberaciones.
+**Importante:** los instaladores se distribuyen sin firma digital. Windows puede mostrar una advertencia de seguridad. Comprueba que el archivo procede de la página de Liberaciones de este repositorio.
 
 ## Un proyecto que sigue mejorando
 

@@ -27,6 +27,7 @@ JobPlanningWorker::~JobPlanningWorker() {
             active_stop_source_.request_stop();
         }
         pending_.clear();
+        next_pending_ = 0;
     }
     worker_.request_stop();
     condition_.notify_all();
@@ -50,18 +51,21 @@ JobPlanningResult JobPlanningWorker::cancelled_result(Request request) noexcept 
 
 void JobPlanningWorker::cancel_pending() noexcept {
     std::vector<Request> cancelled;
+    std::size_t first_cancelled{};
     {
         std::lock_guard lock(mutex_);
         if (active_request_id_ != 0) {
             active_stop_source_.request_stop();
         }
         cancelled.swap(pending_);
+        first_cancelled = std::exchange(next_pending_, 0);
     }
 
     // Deliver explicit-cancellation callbacks outside the worker mutex. The UI
     // uses them to release append reservations, and callback code is allowed to
     // enqueue new work without deadlocking this worker.
-    for (auto& request : cancelled) {
+    for (auto index = first_cancelled; index < cancelled.size(); ++index) {
+        auto& request = cancelled[index];
         auto callback = std::move(request.callback);
         if (!callback) continue;
         auto result = cancelled_result(std::move(request));
@@ -83,8 +87,12 @@ void JobPlanningWorker::run(const std::stop_token stop_token) noexcept {
             if (stop_token.stop_requested()) {
                 return;
             }
-            request = std::move(pending_.front());
-            pending_.erase(pending_.begin());
+            request = std::move(pending_[next_pending_++]);
+            // Compact only after consuming at least as many entries as we shift.
+            if (next_pending_ >= pending_.size() - next_pending_) {
+                pending_.erase(pending_.begin(), pending_.begin() + next_pending_);
+                next_pending_ = 0;
+            }
             active_stop_source_ = request.cancellation;
             active_request_id_ = request.id;
             request_stop_token = active_stop_source_.get_token();
@@ -94,13 +102,8 @@ void JobPlanningWorker::run(const std::stop_token stop_token) noexcept {
         result.request_id = request.id;
         try {
             result.plan = planner_.build(request.job, request_stop_token);
-            if (request_stop_token.stop_requested()) {
-                result.plan.reset();
-                result.error_code = cancellation_code();
-            }
         } catch (const std::system_error& error) {
-            if (error.code() == std::make_error_code(std::errc::operation_canceled) ||
-                request_stop_token.stop_requested()) {
+            if (error.code() == std::make_error_code(std::errc::operation_canceled)) {
                 result.error_code = cancellation_code();
             } else {
                 result.error_code = planning_error_hresult(error.code());
@@ -116,6 +119,13 @@ void JobPlanningWorker::run(const std::stop_token stop_token) noexcept {
                 active_request_id_ = 0;
                 active_stop_source_ = std::stop_source{std::nostopstate};
             }
+        }
+
+        // Cancellation and request completion are ordered by clearing the active
+        // request under the mutex. Drop a cancelled plan outside the lock.
+        if (request_stop_token.stop_requested()) {
+            result.plan.reset();
+            result.error_code = cancellation_code();
         }
 
         if (stop_token.stop_requested()) {

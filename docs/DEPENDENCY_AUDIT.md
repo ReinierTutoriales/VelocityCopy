@@ -1,5 +1,27 @@
 # Dependency audit — 2026-10-15
 
+## 2026-11-28 update
+
+The official NuGet indexes and package manifests list stable 2.7.0 for WinUI,
+Foundation, InteractiveExperiences, DWrite, Runtime and Base. The five direct
+Windows App SDK references now use 2.7.0, and their dependency ranges resolve
+Base to 2.7.0. Base declares SDK BuildTools 10.0.26100.4654 and BuildTools.MSIX
+1.7.251221100. WinUI still declares WebView2 1.0.3719.77 as its minimum, and the
+direct override moves to stable 1.0.4370.26. CppWinRT 3.0.260818.1 is still the
+latest stable version. The four GitHub action references listed below still
+match their latest stable releases.
+
+The package manifests establish dependency resolution. Windows CI and Package
+must still verify WinUI startup and regenerate the x64/ARM64 payload provenance
+reports for the updated graph.
+
+Sources: [NuGet service index](https://api.nuget.org/v3/index.json),
+[WinUI 2.7.0](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.0),
+[Base 2.7.0](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.0),
+[WebView2 1.0.4370.26](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26).
+
+## 2026-10-15 baseline
+
 Stable versions were checked against NuGet's official v3 flat-container indexes
 and the dependency groups of each selected `.nuspec`. Prerelease versions were
 excluded. Package numbers belong to individual components, not to a single
