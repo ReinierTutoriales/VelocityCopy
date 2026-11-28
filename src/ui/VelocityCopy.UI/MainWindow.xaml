@@ -528,146 +528,140 @@
                                                       HorizontalScrollMode="Disabled">
                                             <StackPanel x:Name="ActiveQueueRows" Spacing="6" />
                                         </ScrollViewer>
-                </DataTemplate>
-            </Grid.Resources>
-        </Grid>
-                            </StackPanel>
-                            <ListView x:Name="QueueList"
-                                      ItemTemplate="{StaticResource QueueItemTemplate}"
-                                      Grid.Row="2"
-                                      Margin="{StaticResource QueueListMargin}"
-                                      SelectionMode="Extended"
-                                      SelectionChanged="OnQueueSelectionChanged"
-                                      KeyDown="OnQueueKeyDown"
-                                      IsItemClickEnabled="False"
-                                      IsSwipeEnabled="True"
-                                      CanDragItems="True"
-                                      CanReorderItems="True"
-                                      AllowDrop="True"
-                                      DragItemsStarting="OnQueueDragItemsStarting"
-                                      DragItemsCompleted="OnQueueDragItemsCompleted"
-                                      HorizontalContentAlignment="Stretch">
-                                <!-- Not the list's ItemContainerStyle: RefreshQueue() applies this compact style only in
-                                     Narrow mode. ThreeColumn keeps the native ListViewItem container. -->
-                                <ListView.Resources>
-                                    <Style x:Key="QueueNarrowListViewItemStyle"
-                                           TargetType="ListViewItem"
-                                           BasedOn="{StaticResource DefaultListViewItemStyle}">
-                                        <Setter Property="MinHeight" Value="{StaticResource QueueNarrowItemContainerMinHeight}" />
-                                        <Setter Property="Padding" Value="{StaticResource QueueNarrowItemContainerPadding}" />
-                                    </Style>
-                                </ListView.Resources>
-                            </ListView>
-                        </Grid>
-                    </Border>
-                </Grid>
-
-                <Grid x:Name="DetailsViewport" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2">
-                    <Grid x:Name="DetailsGrid">
-                        <Grid x:Name="InformationPanel" Margin="{StaticResource ExpandedSectionMargin}">
-                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="{ThemeResource ControlCornerRadius}"
-                                    Padding="{StaticResource ExpandedSectionPadding}">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="0,0,0,1"
-                                            Padding="{StaticResource SectionHeaderPadding}">
-                                        <Grid ColumnSpacing="{StaticResource SpaceRelated}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <FontIcon x:Name="PerformanceHistoryIcon" Glyph="&#xE9D2;"
-                                                      FontSize="{StaticResource SectionIconSize}"
-                                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}"
-                                                      Margin="{StaticResource SectionIconMargin}"
-                                                      VerticalAlignment="Center"
-                                                      IsHitTestVisible="False"
-                                                      AutomationProperties.AccessibilityView="Raw" />
-                                            <TextBlock x:Name="PerformanceHistoryTitle"
-                                                       x:Uid="PerformanceHistoryTitle"
-                                                       Grid.Column="1"
-                                                       TextWrapping="Wrap"
-                                                       FontWeight="SemiBold"
-                                                       FontSize="{StaticResource BodyFontSize}" />
-                                            <TextBlock x:Name="StrategySummaryText"
-                                                       Grid.Column="2"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       FontSize="{StaticResource CaptionFontSize}"
-                                                       Visibility="Collapsed" />
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Grid.Row="1"
-                                          Margin="{StaticResource PerformanceGraphMargin}"
-                                          Height="{StaticResource PerformanceGraphHeight}"
-                                          AutomationProperties.AccessibilityView="Raw">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition x:Name="PerformanceScaleColumn" Width="Auto" MinWidth="{StaticResource PerformanceAxisLabelMinWidth}" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid x:Name="PerformanceScaleLabels" Margin="0,0,8,0">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="*" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock x:Name="PerformanceScaleMaxText"
-                                                       AutomationProperties.AccessibilityView="Raw"
-                                                       FontSize="{StaticResource CaptionFontSize}"
-                                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                            <TextBlock x:Name="PerformanceScaleMidText"
-                                                       AutomationProperties.AccessibilityView="Raw"
-                                                       Grid.Row="1"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="{StaticResource CaptionFontSize}"
-                                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                            <TextBlock x:Name="PerformanceScaleZeroText"
-                                                       AutomationProperties.AccessibilityView="Raw"
-                                                       Grid.Row="2"
-                                                       FontSize="{StaticResource CaptionFontSize}"
-                                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                        </Grid>
-                                        <Border Grid.Column="1"
-                                                BorderThickness="1"
-                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                CornerRadius="{ThemeResource ControlCornerRadius}">
-                                            <Grid>
-                                                <Border x:Name="PerformanceGraphMidline"
-                                                        Height="1"
-                                                        VerticalAlignment="Center"
-                                                        Background="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                        Opacity="0.55"
-                                                        IsHitTestVisible="False"
-                                                        AutomationProperties.AccessibilityView="Raw" />
-                                                <Canvas x:Name="PerformanceGraph">
-                                                    <Polygon x:Name="PerformanceGraphArea"
-                                                             AutomationProperties.AccessibilityView="Raw"
-                                                             Fill="{ThemeResource AccentFillColorDefaultBrush}"
-                                                             Opacity="0.16" />
-                                                    <Polyline x:Name="PerformanceGraphLine"
-                                                              AutomationProperties.AccessibilityView="Raw"
-                                                              Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                                                              StrokeThickness="1.5"
-                                                              StrokeLineJoin="Round" />
-                                                </Canvas>
-                                            </Grid>
-                                        </Border>
-                                    </Grid>
+                                    </StackPanel>
+                                    <ListView x:Name="QueueList"
+                                              ItemTemplate="{StaticResource QueueItemTemplate}"
+                                                              Margin="{StaticResource QueueListMargin}"
+                                              SelectionMode="Extended"
+                                              IsItemClickEnabled="False"
+                                              IsSwipeEnabled="True"
+                                              CanDragItems="True"
+                                              CanReorderItems="True"
+                                              AllowDrop="True"
+                                              HorizontalContentAlignment="Stretch">
+                                        <!-- Not the list's ItemContainerStyle: RefreshQueue() applies this compact style only in
+                                             Narrow mode. ThreeColumn keeps the native ListViewItem container. -->
+                                        <ListView.Resources>
+                                            <Style x:Key="QueueNarrowListViewItemStyle"
+                                                   TargetType="ListViewItem"
+                                                   BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                                <Setter Property="MinHeight" Value="{StaticResource QueueNarrowItemContainerMinHeight}" />
+                                                <Setter Property="Padding" Value="{StaticResource QueueNarrowItemContainerPadding}" />
+                                            </Style>
+                                        </ListView.Resources>
+                                    </ListView>
                                 </Grid>
                             </Border>
                         </Grid>
+
+                        <Grid x:Name="DetailsViewport" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2">
+                            <Grid x:Name="DetailsGrid">
+                                <Grid x:Name="InformationPanel" Margin="{StaticResource ExpandedSectionMargin}">
+                                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{ThemeResource ControlCornerRadius}"
+                                            Padding="{StaticResource ExpandedSectionPadding}">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="0,0,0,1"
+                                                    Padding="{StaticResource SectionHeaderPadding}">
+                                                <Grid ColumnSpacing="{StaticResource SpaceRelated}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <FontIcon x:Name="PerformanceHistoryIcon" Glyph="&#xE9D2;"
+                                                              FontSize="{StaticResource SectionIconSize}"
+                                                              Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                                              Margin="{StaticResource SectionIconMargin}"
+                                                              VerticalAlignment="Center"
+                                                              IsHitTestVisible="False"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                    <TextBlock x:Name="PerformanceHistoryTitle"
+                                                               x:Uid="PerformanceHistoryTitle"
+                                                               Grid.Column="1"
+                                                               TextWrapping="Wrap"
+                                                               FontWeight="SemiBold"
+                                                               FontSize="{StaticResource BodyFontSize}" />
+                                                    <TextBlock x:Name="StrategySummaryText"
+                                                               Grid.Column="2"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                               FontSize="{StaticResource CaptionFontSize}"
+                                                               Visibility="Collapsed" />
+                                                </Grid>
+                                            </Border>
+
+                                            <Grid Grid.Row="1"
+                                                  Margin="{StaticResource PerformanceGraphMargin}"
+                                                  Height="{StaticResource PerformanceGraphHeight}"
+                                                  AutomationProperties.AccessibilityView="Raw">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition x:Name="PerformanceScaleColumn" Width="Auto" MinWidth="{StaticResource PerformanceAxisLabelMinWidth}" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid x:Name="PerformanceScaleLabels" Margin="0,0,8,0">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock x:Name="PerformanceScaleMaxText"
+                                                               AutomationProperties.AccessibilityView="Raw"
+                                                               FontSize="{StaticResource CaptionFontSize}"
+                                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                    <TextBlock x:Name="PerformanceScaleMidText"
+                                                               AutomationProperties.AccessibilityView="Raw"
+                                                               Grid.Row="1"
+                                                               VerticalAlignment="Center"
+                                                               FontSize="{StaticResource CaptionFontSize}"
+                                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                    <TextBlock x:Name="PerformanceScaleZeroText"
+                                                               AutomationProperties.AccessibilityView="Raw"
+                                                                                                FontSize="{StaticResource CaptionFontSize}"
+                                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </Grid>
+                                                <Border Grid.Column="1"
+                                                        BorderThickness="1"
+                                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                        CornerRadius="{ThemeResource ControlCornerRadius}">
+                                                    <Grid>
+                                                        <Border x:Name="PerformanceGraphMidline"
+                                                                Height="1"
+                                                                VerticalAlignment="Center"
+                                                                Background="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                                Opacity="0.55"
+                                                                IsHitTestVisible="False"
+                                                                AutomationProperties.AccessibilityView="Raw" />
+                                                        <Canvas x:Name="PerformanceGraph">
+                                                            <Polygon x:Name="PerformanceGraphArea"
+                                                                     AutomationProperties.AccessibilityView="Raw"
+                                                                     Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                                                     Opacity="0.16" />
+                                                            <Polyline x:Name="PerformanceGraphLine"
+                                                                      AutomationProperties.AccessibilityView="Raw"
+                                                                      Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                                                                      StrokeThickness="1.5"
+                                                                      StrokeLineJoin="Round" />
+                                                        </Canvas>
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Grid>
                     </Grid>
-                </Grid>
-            </Grid>
-        </ScrollViewer>
+                </ScrollViewer>
+                </DataTemplate>
+            </Grid.Resources>
+        </Grid>
     </Grid>
 </Window>

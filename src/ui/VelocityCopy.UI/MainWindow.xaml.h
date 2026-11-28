@@ -29,6 +29,8 @@
 #include <stop_token>
 #include <utility>
 #include <variant>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 #include <shobjidl_core.h>
 

@@ -110,8 +110,9 @@ int main() {
 
     // 6. Internal reorder owns QueueList.Items for the lifetime of the drag. Snapshot refreshes
     // and the RootGrid external-drop path must not mutate or override that gesture.
-    if (!contains(xaml, "DragItemsStarting=\"OnQueueDragItemsStarting\"") ||
-        !contains(xaml, "DragItemsCompleted=\"OnQueueDragItemsCompleted\"")) {
+    const auto details_init = body_of(window, "void MainWindow::EnsureDetailsLoaded()");
+    if (!contains(details_init, "QueueList().DragItemsStarting({this, &MainWindow::OnQueueDragItemsStarting})") ||
+        !contains(details_init, "QueueList().DragItemsCompleted({this, &MainWindow::OnQueueDragItemsCompleted})")) {
         return fail(18, "QueueList must bracket internal reorder with starting/completed handlers");
     }
     const auto drag_start = body_of(queue, "void MainWindow::OnQueueDragItemsStarting(");
