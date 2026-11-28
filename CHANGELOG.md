@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2 — 2026-11-28
+
+- Load the queue and performance chart on first opening Details. Preserve the speed history and copy strategy while Details is closed.
+- Skip redundant chart redraws and queue count updates.
+- Improve planning queue efficiency and order cancellation consistently with request completion.
+- Update Windows App SDK components to 2.7.0 and the WebView2 SDK to 1.0.4370.26.
+
 ## 1.5.1 — 2026-11-19
 
 - Explorer foreground surfacing: `AllowSetForegroundWindow` from the shell extension and a non-activating Z-order raise in `ShowFromTray` bring transfer windows in front of Explorer even when Windows blocks background foreground activation.
