@@ -15,6 +15,7 @@ Package runs are green. The release workflow:
 - runs only by explicit owner-triggered `workflow_dispatch` from `main`;
 - requires a semantic version matching `Version.h` on the selected commit;
 - requires the selected commit to be contained in `main`;
+- requires a successful `Windows CI` push run for that exact commit;
 - finds a successful `Windows Package` push run for that exact commit;
 - downloads the x64 and ARM64 installer artifacts from that run;
 - verifies each artifact contains exactly the expected PE installer;

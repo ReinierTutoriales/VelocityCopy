@@ -56,10 +56,16 @@ jobs:
           existing = subprocess.run(["gh", "api", f"repos/{repo}/git/ref/tags/{tag}"], capture_output=True)
           assert existing.returncode != 0, f"Tag {tag} already exists"
 
-          runs = api(f"repos/{repo}/actions/workflows/package.yml/runs?head_sha={sha}&event=push&status=success&per_page=10")["workflow_runs"]
-          runs = [r for r in runs if r["head_sha"] == sha and r["conclusion"] == "success" and r["head_branch"] == "main"]
-          assert runs, "No successful Windows Package run on main for this commit"
-          run_id = runs[0]["id"]
+          def successful_push_run(workflow, name):
+              runs = api(f"repos/{repo}/actions/workflows/{workflow}/runs?branch=main&head_sha={sha}&event=push&status=success&per_page=10")["workflow_runs"]
+              for run in runs:
+                  if (run["head_sha"] == sha and run["head_branch"] == "main"
+                          and run["event"] == "push" and run["conclusion"] == "success"):
+                      return run["id"]
+              raise RuntimeError(f"No successful {name} push run on main for this commit")
+
+          ci_run_id = successful_push_run("ci.yml", "Windows CI")
+          run_id = successful_push_run("package.yml", "Windows Package")
 
           artifacts = api(f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100")["artifacts"]
           output = pathlib.Path("release-assets")
@@ -98,6 +104,7 @@ jobs:
               "These installers are published without an Authenticode digital signature, as explicitly authorized by the repository owner. "
               "Windows may display an unknown-publisher or SmartScreen prompt. Verify downloads against SHA256SUMS.txt.\n\n"
               f"Source: {sha} ({tag}).\n"
+              f"Windows CI passed on this exact commit (run {ci_run_id}).\n"
               f"Windows Package passed on this exact commit (run {run_id}); assets are that run's artifacts, not rebuilt or modified.\n")
           subprocess.run(["gh", "release", "create", tag, *files, "--target", sha, "--title", f"VelocityCopy {tag}", "--notes-file", str(notes), "--latest"], check=True)
           release = api(f"repos/{repo}/releases/tags/{tag}")
