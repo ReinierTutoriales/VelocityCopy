@@ -326,212 +326,211 @@
                  Severity="Error"
                  IsClosable="True" />
 
-        <ScrollViewer x:Name="ExpandedViewport"
-                      x:Load="{x:Bind DetailsLoaded, Mode=OneWay}"
-                      Grid.Row="2"
-                      VerticalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Disabled"
-                      HorizontalScrollBarVisibility="Disabled"
-                      HorizontalScrollMode="Disabled">
-            <Grid x:Name="ExpandedRegion"
-                  Visibility="Collapsed"
-                  Padding="{StaticResource DetailsPanelPadding}"
-                  ColumnSpacing="{StaticResource ExpandedColumnSpacing}">
-                <Grid.RowDefinitions>
-                    <RowDefinition x:Name="ExpandedRow0" Height="Auto" />
-                    <RowDefinition x:Name="ExpandedRow1" Height="0" />
-                    <RowDefinition x:Name="ExpandedRow2" Height="0" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ExpandedColumn0" Width="*" />
-                    <ColumnDefinition x:Name="ExpandedColumn1" Width="*" />
-                    <ColumnDefinition x:Name="ExpandedColumn2" Width="*" />
-                </Grid.ColumnDefinitions>
+        <Grid x:Name="DetailsHost" Grid.Row="2">
+            <Grid.Resources>
+                <DataTemplate x:Key="ExpandedDetailsTemplate">
+                <ScrollViewer x:Name="ExpandedViewport"
+                              VerticalScrollBarVisibility="Disabled"
+                              VerticalScrollMode="Disabled"
+                              HorizontalScrollBarVisibility="Disabled"
+                              HorizontalScrollMode="Disabled">
+                    <Grid x:Name="ExpandedRegion"
+                          Visibility="Collapsed"
+                          Padding="{StaticResource DetailsPanelPadding}"
+                          ColumnSpacing="{StaticResource ExpandedColumnSpacing}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="ExpandedRow0" Height="Auto" />
+                            <RowDefinition x:Name="ExpandedRow1" Height="0" />
+                            <RowDefinition x:Name="ExpandedRow2" Height="0" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ExpandedColumn0" Width="*" />
+                            <ColumnDefinition x:Name="ExpandedColumn1" Width="*" />
+                            <ColumnDefinition x:Name="ExpandedColumn2" Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                <Grid x:Name="QueuePanel" Grid.Row="0" Grid.Column="0" Margin="{StaticResource ExpandedSectionMargin}">
-                    <Border x:Name="QueueFrame" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="{ThemeResource ControlCornerRadius}"
-                            Padding="{StaticResource ExpandedSectionPadding}">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <Border x:Name="QueueHeaderBorder" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    Padding="{StaticResource SectionHeaderPadding}">
-                                <Grid x:Name="QueueHeader" MinHeight="{StaticResource QueueHeaderMinHeight}">
+                        <Grid x:Name="QueuePanel" Grid.Row="0" Grid.Column="0" Margin="{StaticResource ExpandedSectionMargin}">
+                            <Border x:Name="QueueFrame" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                                    Padding="{StaticResource ExpandedSectionPadding}">
+                                <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid VerticalAlignment="Center">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon x:Name="QueueSectionIcon"
-                                                  Glyph="&#xE8A5;"
-                                                  FontSize="{StaticResource SectionIconSize}"
-                                                  Foreground="{ThemeResource AccentFillColorDefaultBrush}"
-                                                  Margin="{StaticResource SectionIconMargin}"
-                                                  IsHitTestVisible="False"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock x:Name="QueueTitle"
-                                                   Grid.Column="1"
-                                                   x:Uid="QueueTitle"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   MaxLines="1"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="{StaticResource BodyFontSize}" />
-                                    </Grid>
-                                    <Border Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch"
-                                            Margin="{StaticResource QueueCountBadgeMargin}"
-                                            Padding="{StaticResource QueueCountBadgePadding}"
-                                            VerticalAlignment="Center"
-                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{ThemeResource ControlCornerRadius}">
-                                        <Grid ColumnSpacing="4" VerticalAlignment="Center">
+
+                                    <Border x:Name="QueueHeaderBorder" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="{StaticResource SectionHeaderPadding}">
+                                        <Grid x:Name="QueueHeader" MinHeight="{StaticResource QueueHeaderMinHeight}">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Button x:Name="QueuePreviousPageButton"
-                                                    x:Uid="QueuePreviousPageButton"
-                                                    Click="OnQueuePreviousPageClick"
-                                                    ToolTipService.ToolTip="Previous 256 pending files"
-                                                    AutomationProperties.Name="Previous queue page"
-                                                    MinWidth="28" MinHeight="28" Padding="4,0">
-                                                <FontIcon Glyph="&#xE76B;" FontSize="12" />
-                                            </Button>
-                                            <TextBlock x:Name="QueueCountText"
-                                                       Grid.Column="1"
-                                                       TextTrimming="CharacterEllipsis" MaxLines="1"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       FontSize="{StaticResource CaptionFontSize}" />
-                                            <Button x:Name="QueueNextPageButton"
-                                                    Grid.Column="2"
-                                                    x:Uid="QueueNextPageButton"
-                                                    Click="OnQueueNextPageClick"
-                                                    ToolTipService.ToolTip="Next 256 pending files"
-                                                    AutomationProperties.Name="Next queue page"
-                                                    MinWidth="28" MinHeight="28" Padding="4,0">
-                                                <FontIcon Glyph="&#xE76C;" FontSize="12" />
-                                            </Button>
+                                            <Grid VerticalAlignment="Center">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon x:Name="QueueSectionIcon"
+                                                          Glyph="&#xE8A5;"
+                                                          FontSize="{StaticResource SectionIconSize}"
+                                                          Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                                          Margin="{StaticResource SectionIconMargin}"
+                                                          IsHitTestVisible="False"
+                                                          AutomationProperties.AccessibilityView="Raw" />
+                                                <TextBlock x:Name="QueueTitle"
+                                                           Grid.Column="1"
+                                                           x:Uid="QueueTitle"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           MaxLines="1"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="{StaticResource BodyFontSize}" />
+                                            </Grid>
+                                            <Border Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch"
+                                                    Margin="{StaticResource QueueCountBadgeMargin}"
+                                                    Padding="{StaticResource QueueCountBadgePadding}"
+                                                    VerticalAlignment="Center"
+                                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                                                <Grid ColumnSpacing="4" VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Button x:Name="QueuePreviousPageButton"
+                                                            x:Uid="QueuePreviousPageButton"
+                                                            ToolTipService.ToolTip="Previous 256 pending files"
+                                                            AutomationProperties.Name="Previous queue page"
+                                                            MinWidth="28" MinHeight="28" Padding="4,0">
+                                                        <FontIcon Glyph="&#xE76B;" FontSize="12" />
+                                                    </Button>
+                                                    <TextBlock x:Name="QueueCountText"
+                                                               Grid.Column="1"
+                                                               TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                               FontSize="{StaticResource CaptionFontSize}" />
+                                                    <Button x:Name="QueueNextPageButton"
+                                                            Grid.Column="2"
+                                                            x:Uid="QueueNextPageButton"
+                                                            ToolTipService.ToolTip="Next 256 pending files"
+                                                            AutomationProperties.Name="Next queue page"
+                                                            MinWidth="28" MinHeight="28" Padding="4,0">
+                                                        <FontIcon Glyph="&#xE76C;" FontSize="12" />
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                            <Grid Grid.Column="2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid x:Name="QueueMoveUpButtonHost"
+                                                      Width="{StaticResource QueueCommandSize}"
+                                                      Height="{StaticResource QueueCommandSize}"
+                                                      Margin="{StaticResource QueueCommandGapMargin}"
+                                                      Background="Transparent">
+                                                    <Button x:Name="QueueMoveUpButton"
+                                                            HorizontalAlignment="Stretch"
+                                                            VerticalAlignment="Stretch"
+                                                            Padding="0">
+                                                    <Button.Resources>
+                                                        <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                                    </Button.Resources>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE96D;" FontSize="{StaticResource QueueCommandIconSize}" />
+                                                    </Button>
+                                                </Grid>
+                                                <Grid x:Name="QueueMoveDownButtonHost"
+                                                      Grid.Column="1"
+                                                      Width="{StaticResource QueueCommandSize}"
+                                                      Height="{StaticResource QueueCommandSize}"
+                                                      Margin="{StaticResource QueueCommandGapMargin}"
+                                                      Background="Transparent">
+                                                    <Button x:Name="QueueMoveDownButton"
+                                                            HorizontalAlignment="Stretch"
+                                                            VerticalAlignment="Stretch"
+                                                            Padding="0">
+                                                    <Button.Resources>
+                                                        <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                                    </Button.Resources>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE96E;" FontSize="{StaticResource QueueCommandIconSize}" />
+                                                    </Button>
+                                                </Grid>
+                                                <Grid x:Name="QueueRemoveButtonHost"
+                                                      Grid.Column="2"
+                                                      Width="{StaticResource QueueCommandSize}"
+                                                      Height="{StaticResource QueueCommandSize}"
+                                                      Background="Transparent">
+                                                    <Button x:Name="QueueRemoveButton"
+                                                            HorizontalAlignment="Stretch"
+                                                            VerticalAlignment="Stretch"
+                                                            Padding="0">
+                                                    <Button.Resources>
+                                                        <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                                        <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                                        <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
+                                                        <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                                    </Button.Resources>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="{StaticResource QueueCommandIconSize}" />
+                                                    </Button>
+                                                </Grid>
+                                            </Grid>
                                         </Grid>
                                     </Border>
-                                    <Grid Grid.Column="2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid x:Name="QueueMoveUpButtonHost"
-                                              Width="{StaticResource QueueCommandSize}"
-                                              Height="{StaticResource QueueCommandSize}"
-                                              Margin="{StaticResource QueueCommandGapMargin}"
-                                              Background="Transparent">
-                                            <Button x:Name="QueueMoveUpButton"
-                                                    Click="OnQueueMoveUpClick"
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Stretch"
-                                                    Padding="0">
-                                            <Button.Resources>
-                                                <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-                                            </Button.Resources>
-                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE96D;" FontSize="{StaticResource QueueCommandIconSize}" />
-                                            </Button>
-                                        </Grid>
-                                        <Grid x:Name="QueueMoveDownButtonHost"
-                                              Grid.Column="1"
-                                              Width="{StaticResource QueueCommandSize}"
-                                              Height="{StaticResource QueueCommandSize}"
-                                              Margin="{StaticResource QueueCommandGapMargin}"
-                                              Background="Transparent">
-                                            <Button x:Name="QueueMoveDownButton"
-                                                    Click="OnQueueMoveDownClick"
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Stretch"
-                                                    Padding="0">
-                                            <Button.Resources>
-                                                <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-                                            </Button.Resources>
-                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE96E;" FontSize="{StaticResource QueueCommandIconSize}" />
-                                            </Button>
-                                        </Grid>
-                                        <Grid x:Name="QueueRemoveButtonHost"
-                                              Grid.Column="2"
-                                              Width="{StaticResource QueueCommandSize}"
-                                              Height="{StaticResource QueueCommandSize}"
-                                              Background="Transparent">
-                                            <Button x:Name="QueueRemoveButton"
-                                                    Click="OnQueueRemoveClick"
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Stretch"
-                                                    Padding="0">
-                                            <Button.Resources>
-                                                <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                                                <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                                                <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
-                                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
-                                                <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-                                            </Button.Resources>
-                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="{StaticResource QueueCommandIconSize}" />
-                                            </Button>
-                                        </Grid>
-                                    </Grid>
-                                </Grid>
-                            </Border>
 
-                            <StackPanel x:Name="ActiveQueuePanel" Grid.Row="1" Spacing="6" Margin="8,4,8,8" Visibility="Collapsed">
-                                <TextBlock x:Name="ActiveQueueHeading" Text="Transferring" FontWeight="SemiBold" />
-                                <ScrollViewer MaxHeight="{StaticResource QueueActiveMaxHeight}"
-                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              HorizontalScrollMode="Disabled">
-                                    <StackPanel x:Name="ActiveQueueRows" Spacing="6" />
-                                </ScrollViewer>
+                                    <StackPanel x:Name="ActiveQueuePanel" Grid.Row="1" Spacing="6" Margin="8,4,8,8" Visibility="Collapsed">
+                                        <TextBlock x:Name="ActiveQueueHeading" Text="Transferring" FontWeight="SemiBold" />
+                                        <ScrollViewer MaxHeight="{StaticResource QueueActiveMaxHeight}"
+                                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                      HorizontalScrollMode="Disabled">
+                                            <StackPanel x:Name="ActiveQueueRows" Spacing="6" />
+                                        </ScrollViewer>
+                </DataTemplate>
+            </Grid.Resources>
+        </Grid>
                             </StackPanel>
                             <ListView x:Name="QueueList"
                                       ItemTemplate="{StaticResource QueueItemTemplate}"

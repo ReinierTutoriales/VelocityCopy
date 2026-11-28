@@ -694,22 +694,58 @@ void MainWindow::ResetTransferSurface() {
     ErrorBar().Message(L"");
 }
 
-event_token MainWindow::PropertyChanged(Data::PropertyChangedEventHandler const& handler) {
-    return property_changed_.add(handler);
-}
+void MainWindow::EnsureDetailsLoaded() {
+    if (ExpandedViewport()) return;
 
-void MainWindow::PropertyChanged(event_token const& token) noexcept {
-    property_changed_.remove(token);
-}
+    const auto panel_template = DetailsHost().Resources().Lookup(
+        box_value(L"ExpandedDetailsTemplate")).as<DataTemplate>();
+    const auto viewport = panel_template.LoadContent().as<ScrollViewer>();
+    const auto region = viewport.Content().as<Grid>();
+    expanded_region_ = region;
+    expanded_row0_ = viewport.FindName(L"ExpandedRow0").as<winrt::Microsoft::UI::Xaml::Controls::RowDefinition>();
+    expanded_row1_ = viewport.FindName(L"ExpandedRow1").as<winrt::Microsoft::UI::Xaml::Controls::RowDefinition>();
+    expanded_row2_ = viewport.FindName(L"ExpandedRow2").as<winrt::Microsoft::UI::Xaml::Controls::RowDefinition>();
+    expanded_column0_ = viewport.FindName(L"ExpandedColumn0").as<winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition>();
+    expanded_column1_ = viewport.FindName(L"ExpandedColumn1").as<winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition>();
+    expanded_column2_ = viewport.FindName(L"ExpandedColumn2").as<winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition>();
+    queue_panel_ = viewport.FindName(L"QueuePanel").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    queue_frame_ = viewport.FindName(L"QueueFrame").as<winrt::Microsoft::UI::Xaml::Controls::Border>();
+    queue_header_border_ = viewport.FindName(L"QueueHeaderBorder").as<winrt::Microsoft::UI::Xaml::Controls::Border>();
+    queue_section_icon_ = viewport.FindName(L"QueueSectionIcon").as<winrt::Microsoft::UI::Xaml::Controls::FontIcon>();
+    queue_previous_page_button_ = viewport.FindName(L"QueuePreviousPageButton").as<winrt::Microsoft::UI::Xaml::Controls::Button>();
+    queue_count_text_ = viewport.FindName(L"QueueCountText").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    queue_next_page_button_ = viewport.FindName(L"QueueNextPageButton").as<winrt::Microsoft::UI::Xaml::Controls::Button>();
+    queue_move_up_button_host_ = viewport.FindName(L"QueueMoveUpButtonHost").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    queue_move_up_button_ = viewport.FindName(L"QueueMoveUpButton").as<winrt::Microsoft::UI::Xaml::Controls::Button>();
+    queue_move_down_button_host_ = viewport.FindName(L"QueueMoveDownButtonHost").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    queue_move_down_button_ = viewport.FindName(L"QueueMoveDownButton").as<winrt::Microsoft::UI::Xaml::Controls::Button>();
+    queue_remove_button_host_ = viewport.FindName(L"QueueRemoveButtonHost").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    queue_remove_button_ = viewport.FindName(L"QueueRemoveButton").as<winrt::Microsoft::UI::Xaml::Controls::Button>();
+    active_queue_panel_ = viewport.FindName(L"ActiveQueuePanel").as<winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+    active_queue_heading_ = viewport.FindName(L"ActiveQueueHeading").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    active_queue_rows_ = viewport.FindName(L"ActiveQueueRows").as<winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+    queue_list_ = viewport.FindName(L"QueueList").as<winrt::Microsoft::UI::Xaml::Controls::ListView>();
+    details_viewport_ = viewport.FindName(L"DetailsViewport").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    information_panel_ = viewport.FindName(L"InformationPanel").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    strategy_summary_text_ = viewport.FindName(L"StrategySummaryText").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    performance_scale_column_ = viewport.FindName(L"PerformanceScaleColumn").as<winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition>();
+    performance_scale_labels_ = viewport.FindName(L"PerformanceScaleLabels").as<winrt::Microsoft::UI::Xaml::Controls::Grid>();
+    performance_scale_max_text_ = viewport.FindName(L"PerformanceScaleMaxText").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    performance_scale_mid_text_ = viewport.FindName(L"PerformanceScaleMidText").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    performance_scale_zero_text_ = viewport.FindName(L"PerformanceScaleZeroText").as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+    performance_graph_ = viewport.FindName(L"PerformanceGraph").as<winrt::Microsoft::UI::Xaml::Controls::Canvas>();
+    performance_graph_area_ = viewport.FindName(L"PerformanceGraphArea").as<winrt::Microsoft::UI::Xaml::Shapes::Polygon>();
+    performance_graph_line_ = viewport.FindName(L"PerformanceGraphLine").as<winrt::Microsoft::UI::Xaml::Shapes::Polyline>();
 
-bool MainWindow::EnsureDetailsLoaded() {
-    if (details_loaded_) return true;
-    details_loaded_ = true;
-    property_changed_(*this, Data::PropertyChangedEventArgs{L"DetailsLoaded"});
-    if (!ExpandedViewport()) {
-        details_loaded_ = false;
-        return false;
-    }
+    QueuePreviousPageButton().Click({this, &MainWindow::OnQueuePreviousPageClick});
+    QueueNextPageButton().Click({this, &MainWindow::OnQueueNextPageClick});
+    QueueMoveUpButton().Click({this, &MainWindow::OnQueueMoveUpClick});
+    QueueMoveDownButton().Click({this, &MainWindow::OnQueueMoveDownClick});
+    QueueRemoveButton().Click({this, &MainWindow::OnQueueRemoveClick});
+    QueueList().SelectionChanged({this, &MainWindow::OnQueueSelectionChanged});
+    QueueList().KeyDown({this, &MainWindow::OnQueueKeyDown});
+    QueueList().DragItemsStarting({this, &MainWindow::OnQueueDragItemsStarting});
+    QueueList().DragItemsCompleted({this, &MainWindow::OnQueueDragItemsCompleted});
 
     // ListView handles the mouse wheel internally. handledEventsToo lets
     // Queue hand a wheel detent to the outer Narrow viewport only after the
@@ -728,6 +764,8 @@ bool MainWindow::EnsureDetailsLoaded() {
     PerformanceGraph().SizeChanged([weak = get_weak()](IInspectable const&, SizeChangedEventArgs const&) {
         if (auto self = weak.get()) self->UpdatePerformanceGraph();
     });
+    DetailsHost().Children().Append(viewport);
+    expanded_viewport_ = viewport;
     SetStrategySummary(strategy_summary_);
     UpdatePerformanceAxisWidth();
 
@@ -744,20 +782,19 @@ bool MainWindow::EnsureDetailsLoaded() {
     } catch (...) {
         OutputDebugStringW(L"VelocityCopy: Details localization failed\n");
     }
-    return true;
 }
 
 void MainWindow::SetStrategySummary(hstring const& summary) {
     strategy_summary_ = summary;
-    if (!details_loaded_) return;
+    if (!ExpandedViewport()) return;
     StrategySummaryText().Text(summary);
     StrategySummaryText().Visibility(summary.empty() ? Visibility::Collapsed : Visibility::Visible);
 }
 
 void MainWindow::SetExpanded(const bool expanded) {
-    if (expanded && !EnsureDetailsLoaded()) return;
+    if (expanded) EnsureDetailsLoaded();
     expanded_ = expanded;
-    if (details_loaded_) {
+    if (ExpandedViewport()) {
         ExpandedRegion().Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
     }
     try {
@@ -814,7 +851,7 @@ void MainWindow::ObservePerformanceSample(const double bytes_per_second) {
 }
 
 void MainWindow::UpdatePerformanceAxisWidth() {
-    if (!details_loaded_) return;
+    if (!ExpandedViewport()) return;
     try {
         auto label = PerformanceScaleMaxText();
         const auto previous_text = label.Text();

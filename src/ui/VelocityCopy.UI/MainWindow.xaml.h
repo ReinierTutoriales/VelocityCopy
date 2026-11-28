@@ -45,10 +45,6 @@ struct MainWindow : MainWindowT<MainWindow> {
     MainWindow();
     ~MainWindow();
 
-    bool DetailsLoaded() const noexcept { return details_loaded_; }
-    winrt::event_token PropertyChanged(Microsoft::UI::Xaml::Data::PropertyChangedEventHandler const& handler);
-    void PropertyChanged(winrt::event_token const& token) noexcept;
-
     void ShowFromTray();
     // Brings a hidden or minimized window back and flashes its taskbar
     // button when Windows keeps the foreground elsewhere.
@@ -235,7 +231,43 @@ private:
     void RefreshQueueCommandState();
     void RefreshExecutionMenuState();
     void RefreshQueueEditCommandState();
-    bool EnsureDetailsLoaded();
+    void EnsureDetailsLoaded();
+    auto const& ExpandedViewport() const noexcept { return expanded_viewport_; }
+    auto const& ExpandedRegion() const noexcept { return expanded_region_; }
+    auto const& ExpandedRow0() const noexcept { return expanded_row0_; }
+    auto const& ExpandedRow1() const noexcept { return expanded_row1_; }
+    auto const& ExpandedRow2() const noexcept { return expanded_row2_; }
+    auto const& ExpandedColumn0() const noexcept { return expanded_column0_; }
+    auto const& ExpandedColumn1() const noexcept { return expanded_column1_; }
+    auto const& ExpandedColumn2() const noexcept { return expanded_column2_; }
+    auto const& QueuePanel() const noexcept { return queue_panel_; }
+    auto const& QueueFrame() const noexcept { return queue_frame_; }
+    auto const& QueueHeaderBorder() const noexcept { return queue_header_border_; }
+    auto const& QueueSectionIcon() const noexcept { return queue_section_icon_; }
+    auto const& QueuePreviousPageButton() const noexcept { return queue_previous_page_button_; }
+    auto const& QueueCountText() const noexcept { return queue_count_text_; }
+    auto const& QueueNextPageButton() const noexcept { return queue_next_page_button_; }
+    auto const& QueueMoveUpButtonHost() const noexcept { return queue_move_up_button_host_; }
+    auto const& QueueMoveUpButton() const noexcept { return queue_move_up_button_; }
+    auto const& QueueMoveDownButtonHost() const noexcept { return queue_move_down_button_host_; }
+    auto const& QueueMoveDownButton() const noexcept { return queue_move_down_button_; }
+    auto const& QueueRemoveButtonHost() const noexcept { return queue_remove_button_host_; }
+    auto const& QueueRemoveButton() const noexcept { return queue_remove_button_; }
+    auto const& ActiveQueuePanel() const noexcept { return active_queue_panel_; }
+    auto const& ActiveQueueHeading() const noexcept { return active_queue_heading_; }
+    auto const& ActiveQueueRows() const noexcept { return active_queue_rows_; }
+    auto const& QueueList() const noexcept { return queue_list_; }
+    auto const& DetailsViewport() const noexcept { return details_viewport_; }
+    auto const& InformationPanel() const noexcept { return information_panel_; }
+    auto const& StrategySummaryText() const noexcept { return strategy_summary_text_; }
+    auto const& PerformanceScaleColumn() const noexcept { return performance_scale_column_; }
+    auto const& PerformanceScaleLabels() const noexcept { return performance_scale_labels_; }
+    auto const& PerformanceScaleMaxText() const noexcept { return performance_scale_max_text_; }
+    auto const& PerformanceScaleMidText() const noexcept { return performance_scale_mid_text_; }
+    auto const& PerformanceScaleZeroText() const noexcept { return performance_scale_zero_text_; }
+    auto const& PerformanceGraph() const noexcept { return performance_graph_; }
+    auto const& PerformanceGraphArea() const noexcept { return performance_graph_area_; }
+    auto const& PerformanceGraphLine() const noexcept { return performance_graph_line_; }
     void SetExpanded(bool expanded);
     void SetStrategySummary(winrt::hstring const& summary);
     void ResetPerformanceHistory() noexcept;
@@ -344,8 +376,42 @@ private:
     double telemetry_reserve_canary_{};
     Microsoft::UI::Dispatching::DispatcherQueueTimer telemetry_reserve_settle_timer_{nullptr};
     bool expanded_{};
-    bool details_loaded_{};
-    winrt::event<Microsoft::UI::Xaml::Data::PropertyChangedEventHandler> property_changed_;
+    winrt::Microsoft::UI::Xaml::Controls::ScrollViewer expanded_viewport_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid expanded_region_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::RowDefinition expanded_row0_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::RowDefinition expanded_row1_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::RowDefinition expanded_row2_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition expanded_column0_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition expanded_column1_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition expanded_column2_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid queue_panel_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Border queue_frame_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Border queue_header_border_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::FontIcon queue_section_icon_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Button queue_previous_page_button_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock queue_count_text_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Button queue_next_page_button_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid queue_move_up_button_host_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Button queue_move_up_button_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid queue_move_down_button_host_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Button queue_move_down_button_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid queue_remove_button_host_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Button queue_remove_button_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::StackPanel active_queue_panel_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock active_queue_heading_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::StackPanel active_queue_rows_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::ListView queue_list_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid details_viewport_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid information_panel_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock strategy_summary_text_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::ColumnDefinition performance_scale_column_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Grid performance_scale_labels_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock performance_scale_max_text_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock performance_scale_mid_text_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::TextBlock performance_scale_zero_text_{nullptr};
+    winrt::Microsoft::UI::Xaml::Controls::Canvas performance_graph_{nullptr};
+    winrt::Microsoft::UI::Xaml::Shapes::Polygon performance_graph_area_{nullptr};
+    winrt::Microsoft::UI::Xaml::Shapes::Polyline performance_graph_line_{nullptr};
     winrt::hstring strategy_summary_;
     ExpandedLayoutMode expanded_layout_mode_{ExpandedLayoutMode::ThreeColumn};
     Microsoft::UI::Xaml::XamlRoot::Changed_revoker xaml_root_changed_revoker_{};

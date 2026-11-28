@@ -573,14 +573,15 @@ int main() {
     }
 
     const auto set_expanded = body_of(window, "void MainWindow::SetExpanded(");
-    const auto details_init = body_of(window, "bool MainWindow::EnsureDetailsLoaded()");
+    const auto details_init = body_of(window, "void MainWindow::EnsureDetailsLoaded()");
     const auto window_constructor = body_of(window, "MainWindow::MainWindow()");
-    if (!std::regex_search(xaml, std::regex{R"(<ScrollViewer[^>]*x:Name="ExpandedViewport"[^>]*x:Load="\{x:Bind DetailsLoaded, Mode=OneWay\}")"}) ||
-        !contains(details_init, "property_changed_(*this, Data::PropertyChangedEventArgs{L\"DetailsLoaded\"})") ||
-        !contains(details_init, "if (details_loaded_) return true;") ||
+    if (!contains(xaml, "<DataTemplate x:Key=\"ExpandedDetailsTemplate\">") ||
+        !contains(details_init, "if (ExpandedViewport()) return;") ||
+        !contains(details_init, "panel_template.LoadContent()") ||
+        !contains(details_init, "DetailsHost().Children().Append(viewport)") ||
         !contains(details_init, "QueueList().AddHandler(") ||
         contains(window_constructor, "QueueList()") ||
-        !contains(set_expanded, "if (expanded && !EnsureDetailsLoaded()) return;")) {
+        !contains(set_expanded, "if (expanded) EnsureDetailsLoaded();")) {
         return fail(71, "Details controls must be deferred until the first disclosure");
     }
     const auto details_click = body_of(window, "void MainWindow::OnDetailsClick(");
