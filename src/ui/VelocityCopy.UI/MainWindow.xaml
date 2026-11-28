@@ -327,6 +327,7 @@
                  IsClosable="True" />
 
         <ScrollViewer x:Name="ExpandedViewport"
+                      x:Load="{x:Bind DetailsLoaded, Mode=OneWay}"
                       Grid.Row="2"
                       VerticalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Disabled"

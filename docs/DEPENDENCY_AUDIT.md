@@ -11,9 +11,17 @@ direct override moves to stable 1.0.4370.26. CppWinRT 3.0.260818.1 is still the
 latest stable version. The four GitHub action references listed below still
 match their latest stable releases.
 
-The package manifests establish dependency resolution. Windows CI and Package
-must still verify WinUI startup and regenerate the x64/ARM64 payload provenance
-reports for the updated graph.
+The Windows Package run [46172441019](https://github.com/ReinierTutoriales/VelocityCopy/actions/runs/46172441019)
+built the 2.7.0 payload for both architectures. The staged files totaled
+66,708,287 bytes on x64 and 74,476,791 bytes on ARM64. Both builds contained 244
+files and 34 native modules. In each build, 234 files matched restored NuGet
+packages byte for byte and the other ten were reviewed application artifacts.
+These are staged sizes before the existing NSIS solid LZMA compression.
+
+The SDK still stages WinUIEdit and the WebView2 projection. Keep both in the
+installer until the SDK provides a supported exclusion or runtime tests on the
+reduced payload establish that activation, controls and localization work on
+both architectures.
 
 Sources: [NuGet service index](https://api.nuget.org/v3/index.json),
 [WinUI 2.7.0](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.0),

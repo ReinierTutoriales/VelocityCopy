@@ -97,8 +97,7 @@ void MainWindow::SetExecutionButtonsIdle() {
 
     ResetCurrentItemState();
     pending_resume_ = {};
-    StrategySummaryText().Text(L"");
-    StrategySummaryText().Visibility(Visibility::Collapsed);
+    SetStrategySummary({});
     PauseIcon().Glyph(L"\xE769");
     try {
         const auto label = velocitycopy::localization::get_string(L"ActionPause");
@@ -186,8 +185,7 @@ velocitycopy::JobResult MainWindow::RunLivePlanSession(
             }
             (void)dispatcher.TryEnqueue([weak, summary = std::move(summary)]() {
                 if (auto self = weak.get()) {
-                    self->StrategySummaryText().Text(summary);
-                    self->StrategySummaryText().Visibility(Visibility::Visible);
+                    self->SetStrategySummary(hstring{summary});
                 }
             });
         }

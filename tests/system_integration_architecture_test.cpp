@@ -147,8 +147,13 @@ int main() {
     if (!contains(release_workflow, "workflow_dispatch:") ||
         !contains(release_workflow, "github.actor == github.repository_owner") ||
         !contains(release_workflow, "github.ref == 'refs/heads/main'") ||
-        !contains(release_workflow, "actions/workflows/package.yml/runs?head_sha=") ||
-        !contains(release_workflow, "No successful Windows Package run on main for this commit") ||
+        !contains(release_workflow, "actions/workflows/{workflow}/runs?branch=main&head_sha={sha}&event=push&status=success") ||
+        !contains(release_workflow, "successful_push_run(\"ci.yml\", \"Windows CI\")") ||
+        !contains(release_workflow, "successful_push_run(\"package.yml\", \"Windows Package\")") ||
+        !contains(release_workflow, "run[\"head_sha\"] == sha") ||
+        !contains(release_workflow, "run[\"head_branch\"] == \"main\"") ||
+        !contains(release_workflow, "run[\"event\"] == \"push\"") ||
+        !contains(release_workflow, "run[\"conclusion\"] == \"success\"") ||
         !contains(release_workflow, "artifacts if a[") ||
         !contains(release_workflow, "SHA256SUMS.txt") ||
         !contains(release_workflow, "\"gh\", \"release\", \"create\"") ||
@@ -156,7 +161,7 @@ int main() {
         contains(release_workflow, "cmake --build") ||
         contains(release_workflow, "msbuild") ||
         contains(release_workflow, "makensis")) {
-        return fail(20, "Release must be the single owner-only publication path and reuse an exact successful Package run without rebuilding");
+        return fail(20, "Release must be the single owner-only publication path and require exact successful CI and Package runs without rebuilding");
     }
 
     const auto occurrences = [](const std::string& text, const std::string& value) {

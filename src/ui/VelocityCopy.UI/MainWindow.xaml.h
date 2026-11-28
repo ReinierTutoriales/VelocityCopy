@@ -45,6 +45,10 @@ struct MainWindow : MainWindowT<MainWindow> {
     MainWindow();
     ~MainWindow();
 
+    bool DetailsLoaded() const noexcept { return details_loaded_; }
+    winrt::event_token PropertyChanged(Microsoft::UI::Xaml::Data::PropertyChangedEventHandler const& handler);
+    void PropertyChanged(winrt::event_token const& token) noexcept;
+
     void ShowFromTray();
     // Brings a hidden or minimized window back and flashes its taskbar
     // button when Windows keeps the foreground elsewhere.
@@ -231,7 +235,9 @@ private:
     void RefreshQueueCommandState();
     void RefreshExecutionMenuState();
     void RefreshQueueEditCommandState();
+    bool EnsureDetailsLoaded();
     void SetExpanded(bool expanded);
+    void SetStrategySummary(winrt::hstring const& summary);
     void ResetPerformanceHistory() noexcept;
     void ObservePerformanceSample(double bytes_per_second);
     void UpdatePerformanceGraph();
@@ -338,6 +344,9 @@ private:
     double telemetry_reserve_canary_{};
     Microsoft::UI::Dispatching::DispatcherQueueTimer telemetry_reserve_settle_timer_{nullptr};
     bool expanded_{};
+    bool details_loaded_{};
+    winrt::event<Microsoft::UI::Xaml::Data::PropertyChangedEventHandler> property_changed_;
+    winrt::hstring strategy_summary_;
     ExpandedLayoutMode expanded_layout_mode_{ExpandedLayoutMode::ThreeColumn};
     Microsoft::UI::Xaml::XamlRoot::Changed_revoker xaml_root_changed_revoker_{};
     Windows::UI::ViewManagement::UISettings ui_settings_{nullptr};
@@ -365,6 +374,9 @@ private:
     PerformanceSamplingState performance_sampling_state_{PerformanceSamplingState::Idle};
     std::uint64_t last_performance_sample_ms_{};
     std::deque<double> performance_speed_samples_;
+    double performance_graph_width_{};
+    double performance_graph_height_{};
+    bool performance_graph_dirty_{true};
     velocitycopy::ui::PerformanceScaleState performance_scale_state_{};
     PendingResume pending_resume_{};
     HWND hwnd_{};

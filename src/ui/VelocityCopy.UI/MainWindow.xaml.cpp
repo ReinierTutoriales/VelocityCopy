@@ -44,14 +44,6 @@ bool accepts_active_transfer_drop(
 MainWindow::MainWindow() {
     if (auto* app = App::Instance()) window_id_ = app->NextWindowId();
     InitializeComponent();
-    // ListView handles the mouse wheel internally. handledEventsToo lets
-    // Queue hand a wheel detent to the outer Narrow viewport only after the
-    // internal list reaches its boundary.
-    QueueList().AddHandler(
-        UIElement::PointerWheelChangedEvent(),
-        box_value(Microsoft::UI::Xaml::Input::PointerEventHandler{
-            this, &MainWindow::OnQueuePointerWheelChanged}),
-        true);
     // External Explorer drops must reach the window even when a child control
     // (notably ListView during its own reorder gesture) class-handles the
     // routed drag event. QueueList keeps AllowDrop/CanReorderItems for its
@@ -83,15 +75,6 @@ MainWindow::MainWindow() {
             self->ResizeWindowToContent(true);
         }
     });
-    ActiveQueuePanel().SizeChanged([weak = get_weak()](IInspectable const&, SizeChangedEventArgs const& args) {
-        if (auto self = weak.get(); self && self->expanded_ &&
-            std::abs(args.NewSize().Height - args.PreviousSize().Height) > 0.5f) {
-            self->ResizeWindowToContent();
-        }
-    });
-    PerformanceGraph().SizeChanged([weak = get_weak()](IInspectable const&, SizeChangedEventArgs const&) {
-        if (auto self = weak.get()) self->UpdatePerformanceGraph();
-    });
     ConfigureQueuePersistenceMenu();
     try {
         const auto pause = velocitycopy::localization::get_string(L"ActionPause");
@@ -113,15 +96,6 @@ MainWindow::MainWindow() {
         ToolTipService::SetToolTip(DetailsButton(), box_value(show_details));
         Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(DetailsButton(), show_details);
 
-        const auto move_up = velocitycopy::localization::get_string(L"ActionMoveUp");
-        const auto move_down = velocitycopy::localization::get_string(L"ActionMoveDown");
-        const auto remove = velocitycopy::localization::get_string(L"ActionRemove");
-        ToolTipService::SetToolTip(QueueMoveUpButtonHost(), box_value(move_up));
-        ToolTipService::SetToolTip(QueueMoveDownButtonHost(), box_value(move_down));
-        ToolTipService::SetToolTip(QueueRemoveButtonHost(), box_value(remove));
-        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueMoveUpButton(), move_up);
-        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueMoveDownButton(), move_down);
-        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueRemoveButton(), remove);
     } catch (...) {
     }
 
@@ -720,9 +694,72 @@ void MainWindow::ResetTransferSurface() {
     ErrorBar().Message(L"");
 }
 
+event_token MainWindow::PropertyChanged(Data::PropertyChangedEventHandler const& handler) {
+    return property_changed_.add(handler);
+}
+
+void MainWindow::PropertyChanged(event_token const& token) noexcept {
+    property_changed_.remove(token);
+}
+
+bool MainWindow::EnsureDetailsLoaded() {
+    if (details_loaded_) return true;
+    details_loaded_ = true;
+    property_changed_(*this, Data::PropertyChangedEventArgs{L"DetailsLoaded"});
+    if (!ExpandedViewport()) {
+        details_loaded_ = false;
+        return false;
+    }
+
+    // ListView handles the mouse wheel internally. handledEventsToo lets
+    // Queue hand a wheel detent to the outer Narrow viewport only after the
+    // internal list reaches its boundary.
+    QueueList().AddHandler(
+        UIElement::PointerWheelChangedEvent(),
+        box_value(Microsoft::UI::Xaml::Input::PointerEventHandler{
+            this, &MainWindow::OnQueuePointerWheelChanged}),
+        true);
+    ActiveQueuePanel().SizeChanged([weak = get_weak()](IInspectable const&, SizeChangedEventArgs const& args) {
+        if (auto self = weak.get(); self && self->expanded_ &&
+            std::abs(args.NewSize().Height - args.PreviousSize().Height) > 0.5f) {
+            self->ResizeWindowToContent();
+        }
+    });
+    PerformanceGraph().SizeChanged([weak = get_weak()](IInspectable const&, SizeChangedEventArgs const&) {
+        if (auto self = weak.get()) self->UpdatePerformanceGraph();
+    });
+    SetStrategySummary(strategy_summary_);
+    UpdatePerformanceAxisWidth();
+
+    try {
+        const auto move_up = velocitycopy::localization::get_string(L"ActionMoveUp");
+        const auto move_down = velocitycopy::localization::get_string(L"ActionMoveDown");
+        const auto remove = velocitycopy::localization::get_string(L"ActionRemove");
+        ToolTipService::SetToolTip(QueueMoveUpButtonHost(), box_value(move_up));
+        ToolTipService::SetToolTip(QueueMoveDownButtonHost(), box_value(move_down));
+        ToolTipService::SetToolTip(QueueRemoveButtonHost(), box_value(remove));
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueMoveUpButton(), move_up);
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueMoveDownButton(), move_down);
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(QueueRemoveButton(), remove);
+    } catch (...) {
+        OutputDebugStringW(L"VelocityCopy: Details localization failed\n");
+    }
+    return true;
+}
+
+void MainWindow::SetStrategySummary(hstring const& summary) {
+    strategy_summary_ = summary;
+    if (!details_loaded_) return;
+    StrategySummaryText().Text(summary);
+    StrategySummaryText().Visibility(summary.empty() ? Visibility::Collapsed : Visibility::Visible);
+}
+
 void MainWindow::SetExpanded(const bool expanded) {
+    if (expanded && !EnsureDetailsLoaded()) return;
     expanded_ = expanded;
-    ExpandedRegion().Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
+    if (details_loaded_) {
+        ExpandedRegion().Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
+    }
     try {
         const auto details_label = velocitycopy::localization::get_string(
             expanded ? L"ActionHideDetails" : L"ActionShowDetails");
@@ -736,10 +773,7 @@ void MainWindow::SetExpanded(const bool expanded) {
     } catch (...) {
         OutputDebugStringW(L"VelocityCopy: SetExpanded failed\\n");
     }
-    if (expanded) {
-        RefreshQueue();
-        UpdatePerformanceGraph();
-    }
+    if (expanded) RefreshQueue();
     ResizeWindowToContent();
     ScheduleTelemetryGeometryProbe();
 }
@@ -755,16 +789,8 @@ void MainWindow::ResetPerformanceHistory() noexcept {
     last_performance_sample_ms_ = 0;
     performance_speed_samples_.clear();
     performance_scale_state_ = {};
-    try {
-        PerformanceGraphLine().Points(PointCollection{});
-        PerformanceGraphArea().Points(PointCollection{});
-        constexpr double mib = 1024.0 * 1024.0;
-        PerformanceScaleMaxText().Text(FormatPerformanceScaleSpeed(mib, mib));
-        PerformanceScaleMidText().Text(FormatPerformanceScaleSpeed(mib / 2.0, mib));
-        PerformanceScaleZeroText().Text(FormatPerformanceScaleSpeed(0.0, mib));
-    } catch (...) {
-        OutputDebugStringW(L"VelocityCopy: ResetPerformanceHistory failed\n");
-    }
+    performance_graph_dirty_ = true;
+    UpdatePerformanceGraph();
 }
 
 void MainWindow::ObservePerformanceSample(const double bytes_per_second) {
@@ -783,10 +809,12 @@ void MainWindow::ObservePerformanceSample(const double bytes_per_second) {
             performance_scale_state_, stats.scale_reference_bytes_per_second);
     }
 
-    if (expanded_) UpdatePerformanceGraph();
+    performance_graph_dirty_ = true;
+    UpdatePerformanceGraph();
 }
 
 void MainWindow::UpdatePerformanceAxisWidth() {
+    if (!details_loaded_) return;
     try {
         auto label = PerformanceScaleMaxText();
         const auto previous_text = label.Text();
@@ -804,11 +832,20 @@ void MainWindow::UpdatePerformanceAxisWidth() {
 }
 
 void MainWindow::UpdatePerformanceGraph() {
+    if (!expanded_) return;
     try {
         auto canvas = PerformanceGraph();
         const double width = canvas.ActualWidth();
         const double height = canvas.ActualHeight();
         if (width <= 0.0 || height <= 0.0) return;
+        if (!performance_graph_dirty_ && width == performance_graph_width_ &&
+            height == performance_graph_height_) return;
+
+        const auto mark_rendered = [&] {
+            performance_graph_width_ = width;
+            performance_graph_height_ = height;
+            performance_graph_dirty_ = false;
+        };
 
         if (performance_speed_samples_.empty()) {
             PerformanceGraphLine().Points(PointCollection{});
@@ -817,6 +854,7 @@ void MainWindow::UpdatePerformanceGraph() {
             PerformanceScaleMaxText().Text(FormatPerformanceScaleSpeed(mib, mib));
             PerformanceScaleMidText().Text(FormatPerformanceScaleSpeed(mib / 2.0, mib));
             PerformanceScaleZeroText().Text(FormatPerformanceScaleSpeed(0.0, mib));
+            mark_rendered();
             return;
         }
 
@@ -853,6 +891,7 @@ void MainWindow::UpdatePerformanceGraph() {
 
         PerformanceGraphLine().Points(line_points);
         PerformanceGraphArea().Points(area_points);
+        mark_rendered();
     } catch (...) {
         OutputDebugStringW(L"VelocityCopy: UpdatePerformanceGraph failed\n");
     }

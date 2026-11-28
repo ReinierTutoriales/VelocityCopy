@@ -186,11 +186,13 @@ void MainWindow::RefreshQueue(const bool force_visual_rebuild) {
             [](const velocitycopy::PlannedFile& left, const velocitycopy::PlannedFile& right) {
                 return left.id == right.id && left.source == right.source && left.destination == right.destination && left.size == right.size;
             });
+    const hstring count_text(queue_page_offset_ == 0 && view.pending_count <= kVisibleQueueItems
+        ? std::format(L"{}", view.pending_count)
+        : std::format(L"{}–{} / {}", queue_page_offset_ + 1,
+            queue_page_offset_ + view.pending_files.size(), view.pending_count));
+
     if (unchanged && !rebuild_visuals) {
-        QueueCountText().Text(hstring(queue_page_offset_ == 0 && view.pending_count <= kVisibleQueueItems
-            ? std::format(L"{}", view.pending_count)
-            : std::format(L"{}–{} / {}", queue_page_offset_ + 1,
-                queue_page_offset_ + view.pending_files.size(), view.pending_count)));
+        if (QueueCountText().Text() != count_text) QueueCountText().Text(count_text);
         RefreshQueueCommandState();
         RefreshQueueEditCommandState();
         return;
@@ -296,10 +298,7 @@ void MainWindow::RefreshQueue(const bool force_visual_rebuild) {
             true);
     }
 
-    QueueCountText().Text(hstring(queue_page_offset_ == 0 && view.pending_count <= kVisibleQueueItems
-            ? std::format(L"{}", view.pending_count)
-            : std::format(L"{}–{} / {}", queue_page_offset_ + 1,
-                queue_page_offset_ + view.pending_files.size(), view.pending_count)));
+    if (QueueCountText().Text() != count_text) QueueCountText().Text(count_text);
     RefreshQueueCommandState();
     RefreshQueueEditCommandState();
 }
