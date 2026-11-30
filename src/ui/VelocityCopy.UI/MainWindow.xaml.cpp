@@ -817,7 +817,6 @@ void MainWindow::SetExpanded(const bool expanded) {
 void MainWindow::OnDetailsClick(IInspectable const&, RoutedEventArgs const&) {
     SetExpanded(!expanded_);
     if (expanded_) {
-        RootGrid().UpdateLayout();
         UpdatePerformanceGraph();
     }
 }

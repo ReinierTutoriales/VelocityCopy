@@ -58,8 +58,13 @@ int main() {
     const auto refresh = body_of(queue, "void MainWindow::RefreshQueue(");
     if (!contains(refresh, "ApplyQueueItemStyle(expanded_layout_mode_ == ExpandedLayoutMode::Narrow)") ||
         !contains(refresh, "std::exchange(queue_refresh_force_rebuild_, false)") ||
-        !contains(refresh, "unchanged && !rebuild_visuals") || !contains(refresh, "!rebuild_visuals && completed_prefix > 0")) {
+        !contains(refresh, "unchanged && !rebuild_visuals") || !contains(refresh, "can_reuse_rows = !rebuild_visuals && !page_changed")) {
         return fail(8, "RefreshQueue must rebuild visuals whenever the container style or the mode changes");
+    }
+    if (!contains(refresh, "items.Size() == view.pending_files.size()") ||
+        !contains(refresh, "can_keep_rows = can_reuse_rows && retained_count > 0") ||
+        !contains(refresh, "incremental_visual_state_valid ? retained_count : 0")) {
+        return fail(24, "refresh must discard stale preview rows and preserve the prefix on append");
     }
     if (!contains(header, "bool ApplyQueueItemStyle(bool narrow);") || !contains(header, "queue_item_style_narrow_")) {
         return fail(9, "style state not declared");

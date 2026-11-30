@@ -181,7 +181,7 @@ void MainWindow::RefreshQueue(const bool force_visual_rebuild) {
     // Reorder is scoped to the visible page in the core; hidden files stay in place.
     QueueList().CanReorderItems(true);
     const bool page_changed = queue_rendered_page_offset_ != queue_page_offset_;
-    const bool unchanged = !page_changed && view.pending_files.size() == queue_snapshot_.size() &&
+    const bool unchanged = !page_changed && items.Size() == view.pending_files.size() && view.pending_files.size() == queue_snapshot_.size() &&
         std::equal(view.pending_files.begin(), view.pending_files.end(), queue_snapshot_.begin(),
             [](const velocitycopy::PlannedFile& left, const velocitycopy::PlannedFile& right) {
                 return left.id == right.id && left.source == right.source && left.destination == right.destination && left.size == right.size;
@@ -226,24 +226,23 @@ void MainWindow::RefreshQueue(const bool force_visual_rebuild) {
     queue_rendered_page_offset_ = queue_page_offset_;
 
     std::size_t completed_prefix = 0;
-    if (!previous_snapshot.empty() && items.Size() == previous_snapshot.size()) {
-        while (completed_prefix < previous_snapshot.size() &&
-               std::none_of(queue_snapshot_.begin(), queue_snapshot_.end(),
-                   [&](const velocitycopy::PlannedFile& current) { return current.id == previous_snapshot[completed_prefix].id; })) {
-            ++completed_prefix;
-        }
+    const bool can_reuse_rows = !rebuild_visuals && !page_changed && !previous_snapshot.empty() &&
+        items.Size() == previous_snapshot.size() && !queue_snapshot_.empty();
+    if (can_reuse_rows) {
+        const auto first_retained = std::find_if(previous_snapshot.begin(), previous_snapshot.end(),
+            [&](const velocitycopy::PlannedFile& file) { return file.id == queue_snapshot_.front().id; });
+        completed_prefix = static_cast<std::size_t>(first_retained - previous_snapshot.begin());
     }
 
     const auto retained_count = previous_snapshot.size() - completed_prefix;
-    const bool can_trim_prefix = !rebuild_visuals && completed_prefix > 0 && completed_prefix < previous_snapshot.size() &&
-        queue_snapshot_.size() >= retained_count &&
+    const bool can_keep_rows = can_reuse_rows && retained_count > 0 && queue_snapshot_.size() >= retained_count &&
         std::equal(previous_snapshot.begin() + completed_prefix, previous_snapshot.end(), queue_snapshot_.begin(),
             [](const velocitycopy::PlannedFile& left, const velocitycopy::PlannedFile& right) {
                 return left.id == right.id && left.source == right.source &&
                        left.destination == right.destination && left.size == right.size;
             });
 
-    if (can_trim_prefix) {
+    if (can_keep_rows) {
         for (std::size_t index = 0; index < completed_prefix; ++index) {
             items.RemoveAt(0);
         }
@@ -251,11 +250,11 @@ void MainWindow::RefreshQueue(const bool force_visual_rebuild) {
         items.Clear();
     }
 
-    const auto expected_retained_visuals = can_trim_prefix ? retained_count : 0;
-    if (can_trim_prefix && items.Size() != expected_retained_visuals) {
+    const auto expected_retained_visuals = can_keep_rows ? retained_count : 0;
+    if (can_keep_rows && items.Size() != expected_retained_visuals) {
         items.Clear();
     }
-    const bool incremental_visual_state_valid = can_trim_prefix && items.Size() == expected_retained_visuals;
+    const bool incremental_visual_state_valid = can_keep_rows && items.Size() == expected_retained_visuals;
     const auto append_from_index = incremental_visual_state_valid ? retained_count : 0;
 
     for (std::size_t file_index = append_from_index; file_index < queue_snapshot_.size(); ++file_index) {
