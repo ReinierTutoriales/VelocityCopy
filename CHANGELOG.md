@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 — 2026-11-30
+
+- Preserve existing queue rows when appending files and clear stale planning previews as the live queue takes over.
+- Skip a redundant window layout pass when opening Details.
+- Update Windows SDK BuildTools to 10.0.28000.2957, BuildTools.MSIX to 1.7.261119100 and the installer workflow's artifact download action to v8.0.2.
+
 ## 1.5.2 — 2026-11-28
 
 - Load the queue and performance chart on first opening Details. Preserve the speed history and copy strategy while Details is closed.
