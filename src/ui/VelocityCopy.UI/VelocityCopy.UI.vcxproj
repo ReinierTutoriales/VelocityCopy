@@ -2,7 +2,7 @@
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup Label="NuGet"><RestoreProjectStyle>PackageReference</RestoreProjectStyle><NuGetTargetMoniker>native,Version=v0.0</NuGetTargetMoniker><NuGetTargetPlatformIdentifier>Windows</NuGetTargetPlatformIdentifier><NuGetTargetPlatformVersion>$(WindowsTargetPlatformVersion)</NuGetTargetPlatformVersion></PropertyGroup>
   <PropertyGroup Label="Globals"><CppWinRTOptimized>true</CppWinRTOptimized><CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge><MinimalCoreWin>true</MinimalCoreWin><ProjectGuid>{C842E0F1-D2AA-4AD5-9A1E-4A8F4F736A43}</ProjectGuid><ProjectName>VelocityCopy.UI</ProjectName><RootNamespace>VelocityCopyUI</RootNamespace><TargetName>VelocityCopy.WinUI</TargetName><DefaultLanguage>en-US</DefaultLanguage><MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion><AppContainerApplication>false</AppContainerApplication><ApplicationType>Windows Store</ApplicationType><ApplicationTypeRevision>10.0</ApplicationTypeRevision><AppxPackage>false</AppxPackage><WindowsPackageType>None</WindowsPackageType><WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained><WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize><SelfContained>true</SelfContained><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion><WindowsTargetPlatformMinVersion>10.0.22000.0</WindowsTargetPlatformMinVersion><UseWinUI>true</UseWinUI><RuntimeIdentifiers>win-x64;win-arm64;win10-x64;win10-arm64</RuntimeIdentifiers><EnableMsixTooling>true</EnableMsixTooling><AppxPackageSigningEnabled>false</AppxPackageSigningEnabled><AppxBundle>Never</AppxBundle></PropertyGroup>
-  <ItemGroup><!-- Keep the component versions shipped by the 2.4.0 metapackage. Self-contained
+  <ItemGroup><!-- Reference only the Windows App SDK components used by the application. Self-contained
        deployment copies referenced components; unused AI/ML/Search/Widgets are omitted. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" Version="1.7.261119100" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Windows.CppWinRT" Version="3.0.260818.1" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
