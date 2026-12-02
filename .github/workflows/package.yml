@@ -85,6 +85,20 @@ jobs:
           $version = "$major.$minor.$patch.$build"
           "VELOCITYCOPY_VERSION=$version" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Install verified CMake 4.5.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '4.5.1'
+          $zip = Join-Path $env:RUNNER_TEMP "cmake-$version.zip"
+          Invoke-WebRequest "https://github.com/Kitware/CMake/releases/download/v$version/cmake-$version-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c') { throw 'CMake SHA256 mismatch' }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP -Force
+          $bin = Join-Path $env:RUNNER_TEMP "cmake-$version-windows-x86_64/bin"
+          & "$bin/cmake.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'CMake validation failed' }
+          $bin | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Configure and build core
         shell: pwsh
         run: |
