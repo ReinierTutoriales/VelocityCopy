@@ -168,3 +168,28 @@ removal, so no reduced-payload performance claim or unexecuted exclusion test
 is represented as complete. Startup/RAM benchmarks are not substituted for
 dependency safety; no startup/RAM improvement is claimed. Physical device/UI
 and ARM64 runtime acceptance remain the release gates in RELEASE_GATES.md.
+
+## Stable dependency updater
+
+The **Check stable dependencies** workflow runs weekly and on demand. It
+resolves direct NuGet pins, CMake with its official archive checksum, and the
+tracked GitHub Actions pins. The Windows App SDK components move together to
+a shared stable version. NSIS and the hosted MSVC/Windows SDK remain separate
+compatibility decisions under the release gates.
+
+The workflow produces a patch artifact. On a manual run from `main`, the
+owner can select `submit` to open an update PR using the repository Actions
+secret `DEPENDENCY_OWNER_TOKEN`. Without that secret the patch stays available.
+Alternatively, run from a clean checkout of the latest `main` with Python
+3.11+ and the owner authenticated in GitHub CLI:
+
+```bash
+python3 tools/ci/update-dependencies.py
+python3 tools/ci/update-dependencies.py --submit
+```
+
+The first command prints a patch and `--apply` can write it locally. The
+second uses a temporary worktree and opens a PR. An Actions credential must
+belong to the owner and allow repository Contents and Pull requests writes,
+plus workflow-file changes. Review Windows CI and Windows Package on the
+update PR before merging. The official release workflow remains separate.
