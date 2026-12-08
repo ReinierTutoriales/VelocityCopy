@@ -2,13 +2,6 @@ name: Check stable dependencies
 
 on:
   workflow_dispatch:
-    inputs:
-      submit:
-        description: Open a dependency PR if the owner credential is configured
-        type: boolean
-        default: false
-  schedule:
-    - cron: '23 13 * * 1'
 
 permissions:
   contents: read
@@ -20,7 +13,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,15 +27,15 @@ jobs:
         with:
           name: velocitycopy-dependency-patch
           path: ${{ runner.temp }}/dependencies.patch
-      - name: Open the update PR on owner request
-        if: github.event_name == 'workflow_dispatch' && inputs.submit && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+      - name: Integrate dependency updates and prepare release
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.DEPENDENCY_OWNER_TOKEN }}
         run: |
           if [[ ! -s "$RUNNER_TEMP/dependencies.patch" ]]; then
             echo "All managed dependencies are current." >> "$GITHUB_STEP_SUMMARY"
           elif [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "Patch ready. To open PRs from Actions, configure DEPENDENCY_OWNER_TOKEN. The owner CLI also supports --submit." >> "$GITHUB_STEP_SUMMARY"
+            echo "Patch ready. To integrate and release from Actions, configure DEPENDENCY_OWNER_TOKEN. The owner CLI also supports --integrate." >> "$GITHUB_STEP_SUMMARY"
           else
-            python3 tools/ci/update-dependencies.py --submit
+            python3 tools/ci/update-dependencies.py --integrate
           fi
