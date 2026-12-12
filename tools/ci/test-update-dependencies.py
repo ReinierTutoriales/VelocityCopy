@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for tools/ci/update-dependencies.py."""
 
+import base64
 import datetime
 import hashlib
 import importlib.util
@@ -105,6 +106,40 @@ class UpdateDependenciesTests(unittest.TestCase):
         self.assertIn('#define VELOCITYCOPY_VERSION_STRING "1.5.4.0"', changes[MOD.VERSION_HEADER][1])
         self.assertIn("project(VelocityCopy VERSION 1.5.4 LANGUAGES CXX)", changes[MOD.CMAKE_FILE][1])
         self.assertIn("## 1.5.4 — 2026-12-07\n\n- Update Microsoft.Web.WebView2 1.0.4400.1.", changes[MOD.CHANGELOG_FILE][1])
+
+    def test_resume_waits_for_exact_main_push_and_dispatches_without_resolving(self):
+        sha = "a" * 40
+        header = b'#define VELOCITYCOPY_VERSION_STRING "1.5.4.0"\n'
+        with mock.patch.object(MOD, "api", side_effect=[
+            {"status": "ahead"},
+            {"content": base64.b64encode(header).decode()},
+            [],
+            {"workflow_runs": []},
+        ]), mock.patch.object(MOD, "wait_for_runs") as wait, mock.patch.object(MOD, "run") as run, \
+                mock.patch.object(MOD, "resolve") as resolve:
+            MOD.resume_release("1.5.4", sha)
+        wait.assert_called_once_with(("ci.yml", "package.yml"), sha, "push", branch="main")
+        run.assert_called_once_with("gh", "workflow", "run", "release.yml", "--repo", MOD.REPO,
+                                    "--ref", "main", "-f", "version=1.5.4", "-f", f"sha={sha}")
+        resolve.assert_not_called()
+
+    def test_resume_does_not_dispatch_a_second_release_run(self):
+        sha = "a" * 40
+        header = base64.b64encode(b'#define VELOCITYCOPY_VERSION_STRING "1.5.4.0"\n').decode()
+        running = {"display_title": f"Release 1.5.4 ({sha})", "status": "in_progress",
+                   "html_url": "https://github.com/example/releases/actions/runs/1"}
+        with mock.patch.object(MOD, "api", side_effect=[
+            {"status": "identical"}, {"content": header}, [], {"workflow_runs": [running]},
+        ]), mock.patch.object(MOD, "wait_for_runs"), mock.patch.object(MOD, "run") as run:
+            MOD.resume_release("1.5.4", sha)
+        run.assert_not_called()
+
+    def test_resume_rejects_a_commit_outside_main(self):
+        with mock.patch.object(MOD, "api", return_value={"status": "diverged"}), \
+                mock.patch.object(MOD, "run") as run:
+            with self.assertRaisesRegex(ValueError, "not on main"):
+                MOD.resume_release("1.5.4", "a" * 40)
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

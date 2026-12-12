@@ -171,25 +171,33 @@ and ARM64 runtime acceptance remain the release gates in RELEASE_GATES.md.
 
 ## Stable dependency updater
 
-The **Check stable dependencies** workflow runs weekly and on demand. It
-resolves direct NuGet pins, CMake with its official archive checksum, and the
-tracked GitHub Actions pins. The Windows App SDK components move together to
-a shared stable version. NSIS and the hosted MSVC/Windows SDK remain separate
-compatibility decisions under the release gates.
+**Check stable dependencies** runs weekly and on demand. It checks stable
+NuGet packages, CMake and its official checksum, NSIS, and GitHub Actions.
+Windows App SDK components move together to a shared stable version. MSVC
+and the runner's Windows SDK remain manual compatibility decisions.
 
-The workflow produces a patch artifact. On a manual run from `main`, the
-owner can select `submit` to open an update PR using the repository Actions
-secret `DEPENDENCY_OWNER_TOKEN`. Without that secret the patch stays available.
-Alternatively, run from a clean checkout of the latest `main` with Python
-3.11+ and the owner authenticated in GitHub CLI:
+- **check** is the default and the scheduled mode. It uploads a patch using
+  read-only credentials.
+- **integrate** prepares the next patch version, opens a PR, waits for its
+  Windows checks, then fast-forwards `main` and waits for Windows CI and
+  Windows Package on that exact commit before dispatching Release.
+- **resume** takes the existing version and full commit SHA printed by
+  integrate. It verifies that the commit is on `main` and carries that
+  version, checks its existing Windows runs, and dispatches Release.
+  If a Windows run failed, rerun it on that same SHA before resuming.
+  Resume does not recalculate pins or change the version.
+
+Actions requires `DEPENDENCY_OWNER_TOKEN` for integrate and resume, scoped
+to this repository with access to write Contents, Pull requests, Actions
+and workflow files. Check mode uses GitHub's read-only workflow token.
+With the owner authenticated in GitHub CLI, the equivalent commands are:
 
 ```bash
 python3 tools/ci/update-dependencies.py
 python3 tools/ci/update-dependencies.py --submit
+python3 tools/ci/update-dependencies.py --integrate
+python3 tools/ci/update-dependencies.py --resume 1.5.4 FULL_COMMIT_SHA
 ```
 
-The first command prints a patch and `--apply` can write it locally. The
-second uses a temporary worktree and opens a PR. An Actions credential must
-belong to the owner and allow repository Contents and Pull requests writes,
-plus workflow-file changes. Review Windows CI and Windows Package on the
-update PR before merging. The official release workflow remains separate.
+Use `--apply` to write the proposed pins to a clean checkout. The official
+Release workflow continues to publish the exact Windows Package artifacts.

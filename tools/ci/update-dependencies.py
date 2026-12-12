@@ -2,6 +2,7 @@
 """Resolve stable dependency pins and optionally integrate a validated release."""
 
 import argparse
+import base64
 import datetime
 import difflib
 import functools
@@ -395,6 +396,43 @@ def wait_for_runs(workflow_files, sha, event, branch=None, timeout_seconds=2400)
             time.sleep(20)
 
 
+def resume_release(version, sha):
+    """Publish an already integrated version using its exact Windows build artifacts."""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Resume requires a version like 1.5.4 and a full commit SHA")
+    repo = f"repos/{REPO}"
+    if api(f"{repo}/compare/{sha}...main")["status"] not in ("identical", "ahead"):
+        raise ValueError(f"Commit {sha} is not on main")
+    header = base64.b64decode(api(f"{repo}/contents/{VERSION_HEADER}?ref={sha}")["content"]).decode()
+    if f'#define VELOCITYCOPY_VERSION_STRING "{version}.0"' not in header.splitlines():
+        raise ValueError(f"Version {version} does not match {VERSION_HEADER} on {sha}")
+
+    tag = f"refs/tags/v{version}"
+    for ref in api(f"{repo}/git/matching-refs/tags/v{version}"):
+        if ref["ref"] != tag:
+            continue
+        if ref["object"]["sha"] != sha:
+            raise ValueError(f"Tag v{version} points to a different commit")
+        published = api(f"{repo}/releases/tags/v{version}")
+        if published["draft"] or published["prerelease"]:
+            raise ValueError(f"Release v{version} already exists as a draft or prerelease")
+        print(f"Already published: {published['html_url']}")
+        return
+
+    wait_for_runs(("ci.yml", "package.yml"), sha, "push", branch="main")
+    title = f"Release {version} ({sha})"
+    runs = api(f"{repo}/actions/workflows/release.yml/runs?branch=main&event=workflow_dispatch&per_page=30")
+    for job in runs["workflow_runs"]:
+        if job["display_title"] == title and (
+            job["status"] != "completed" or job["conclusion"] == "success"
+        ):
+            print(f"Release already requested: {job['html_url']}")
+            return
+    run("gh", "workflow", "run", "release.yml", "--repo", REPO, "--ref", "main",
+        "-f", f"version={version}", "-f", f"sha={sha}")
+    print(f"Dispatched release.yml for {version} ({sha})")
+
+
 def integrate(patch, new_version):
     pr_url, branch, head_sha = create_update_pr(
         patch,
@@ -403,12 +441,10 @@ def integrate(patch, new_version):
     )
     print(f"Opened PR: {pr_url}")
     wait_for_runs(("attribution-guard.yml", "ci.yml", "package.yml"), head_sha, "pull_request")
+    print(f"To resume after main advances: --resume {new_version} {head_sha}", flush=True)
     api(f"repos/{REPO}/git/refs/heads/main", method="PATCH", fields=[("sha", head_sha)])
     subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{REPO}/git/refs/heads/{branch}"], check=False)
-    wait_for_runs(("ci.yml", "package.yml"), head_sha, "push", branch="main")
-    run("gh", "workflow", "run", "release.yml", "--repo", REPO, "--ref", "main",
-        "-f", f"version={new_version}", "-f", f"sha={head_sha}")
-    print(f"Dispatched release.yml for {new_version} ({head_sha})")
+    resume_release(new_version, head_sha)
 
 
 def main():
@@ -417,7 +453,12 @@ def main():
     modes.add_argument("--apply", action="store_true", help="write updates into the clean local checkout")
     modes.add_argument("--submit", action="store_true", help="open a dependency PR from the latest main")
     modes.add_argument("--integrate", action="store_true", help="prepare version, validate PR, fast-forward main, and dispatch release")
+    modes.add_argument("--resume", nargs=2, metavar=("VERSION", "SHA"),
+                       help="resume publication of an already integrated version")
     args = parser.parse_args()
+    if args.resume:
+        resume_release(*args.resume)
+        return
     if run("git", "status", "--porcelain"):
         raise ValueError("Use a clean checkout to calculate dependency updates")
     changes = resolve()
