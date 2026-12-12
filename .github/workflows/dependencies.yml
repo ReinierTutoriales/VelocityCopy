@@ -2,6 +2,20 @@ name: Check stable dependencies
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Check dependencies, integrate and publish updates, or resume a release
+        type: choice
+        options: [check, integrate, resume]
+        default: check
+      version:
+        description: Version for resume mode
+        type: string
+      sha:
+        description: Full main commit SHA for resume mode
+        type: string
+  schedule:
+    - cron: '23 13 * * 1'
 
 permissions:
   contents: read
@@ -12,8 +26,9 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name == 'schedule' || inputs.mode == 'check'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,15 +42,36 @@ jobs:
         with:
           name: velocitycopy-dependency-patch
           path: ${{ runner.temp }}/dependencies.patch
-      - name: Integrate dependency updates and prepare release
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'integrate' || inputs.mode == 'resume')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require the repository owner and a publication credential
+        env:
+          OWNER_TOKEN: ${{ secrets.DEPENDENCY_OWNER_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || "$GITHUB_ACTOR" != "$GITHUB_REPOSITORY_OWNER" || "$GITHUB_TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]]; then
+            echo "::error::Only the owner can request publication from main."
+            exit 1
+          fi
+          if [[ -z "$OWNER_TOKEN" ]]; then
+            echo "::error::Configure DEPENDENCY_OWNER_TOKEN or run the updater in the authenticated owner CLI."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Integrate or resume publication
         env:
           GH_TOKEN: ${{ secrets.DEPENDENCY_OWNER_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
         run: |
-          if [[ ! -s "$RUNNER_TEMP/dependencies.patch" ]]; then
-            echo "All managed dependencies are current." >> "$GITHUB_STEP_SUMMARY"
-          elif [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "Patch ready. To integrate and release from Actions, configure DEPENDENCY_OWNER_TOKEN. The owner CLI also supports --integrate." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == resume ]]; then
+            python3 tools/ci/update-dependencies.py --resume "$VERSION" "$SHA"
           else
             python3 tools/ci/update-dependencies.py --integrate
           fi

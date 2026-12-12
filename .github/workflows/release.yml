@@ -1,4 +1,5 @@
 name: Release
+run-name: Release ${{ inputs.version }} (${{ inputs.sha || github.sha }})
 
 # Publishes an unsigned release from the exact installers that Windows Package
 # built on a commit of main (nothing is rebuilt). Run it from the Actions tab
