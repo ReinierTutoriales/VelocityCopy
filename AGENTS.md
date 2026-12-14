@@ -45,3 +45,6 @@ Installers are produced only by GitHub Actions (Windows Package workflow). Do no
 ## Skills to prefer
 When the task matches, use the relevant skill from `.agents/skills/` (e.g. precise-coding, code-quality, native-ui, testing-discipline).
 Especially use `precise-coding` whenever writing or modifying code to reduce hallucinations.
+
+## Attribution
+Use only ReinierTutoriales <86568548+ReinierTutoriales@users.noreply.github.com> for local Git authorship and commits. Keep commit messages, PR titles and descriptions free of tool credits, session links and co-author trailers. Check the submitted PR after creation or editing.

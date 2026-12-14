@@ -89,6 +89,9 @@ bool MainWindow::HasActiveTransfer() const noexcept {
 void MainWindow::DestroyCompletedWindow() noexcept {
     if (HasActiveTransfer()) return;
     tray_exit_requested_ = true;
+    // Owned dialogs (an Explorer routing question, recovery, issues) die
+    // with this window; complete them now instead of leaving them pending.
+    CancelDecisionQueue();
     RefreshEfficiencyMode();
     try { Close(); } catch (...) {}
 }
@@ -273,6 +276,7 @@ LRESULT CALLBACK MainWindow::TraySubclassProc(
                 return 0;
             }
             self->tray_exit_requested_ = true;
+            self->CancelDecisionQueue();
             self->RefreshEfficiencyMode();
             break;
         }
@@ -294,6 +298,7 @@ LRESULT CALLBACK MainWindow::TraySubclassProc(
 
     case WM_DESTROY: {
         const auto id = self->window_id_;
+        self->CancelDecisionQueue();
         self->RemoveTrayIntegration();
         if (auto* app = App::Instance()) app->OnWindowDestroyed(id);
         break;

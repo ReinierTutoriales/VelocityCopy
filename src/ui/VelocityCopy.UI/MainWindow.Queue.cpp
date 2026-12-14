@@ -82,8 +82,9 @@ void MainWindow::RefreshActiveQueue() {
     for (std::uint32_t index = 0; index < view.active_files.size(); ++index) {
         const auto& active = view.active_files[index];
         auto row = rows.GetAt(index).as<StackPanel>();
-        auto label = row.Children().GetAt(0).as<TextBlock>();
-        auto progress = row.Children().GetAt(1).as<ProgressBar>();
+        auto children = row.Children();
+        auto label = children.GetAt(0).as<TextBlock>();
+        auto progress = children.GetAt(1).as<ProgressBar>();
         const double percent = active.file.size == 0 ? 0.0 :
             (std::min)(100.0, 100.0 * static_cast<double>(active.transferred_bytes) /
                 static_cast<double>(active.file.size));
@@ -92,7 +93,7 @@ void MainWindow::RefreshActiveQueue() {
         const auto total = FormatBytes(active.file.size);
         const hstring text(std::format(L"{} — {} / {}", name, done.c_str(), total.c_str()));
         if (label.Text() != text) label.Text(text);
-        const hstring full_path(active.file.source.wstring());
+        const hstring full_path(active.file.source.native());
         if (Microsoft::UI::Xaml::Automation::AutomationProperties::GetName(label) != full_path) {
             ToolTipService::SetToolTip(label, box_value(full_path));
             Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(label, full_path);

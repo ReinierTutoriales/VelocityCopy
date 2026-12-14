@@ -31,8 +31,10 @@ Windows::Foundation::IAsyncOperation<std::uint32_t> MainWindow::RequestDecisionA
     RequestAttention();
     options.owner = hwnd_;
     decision_operation_ = velocitycopy::ui::show_decision_async(std::move(options));
+    const auto operation = decision_operation_;
     const auto result = co_await velocitycopy::ui::await_decision(decision_operation_);
-    decision_operation_ = nullptr;
+    // A cancelled request can resume after a newer one took the slot.
+    if (decision_operation_ == operation) decision_operation_ = nullptr;
 
     if (!decision_queue_.empty() && decision_queue_.front() == request) decision_queue_.pop_front();
     if (!decision_queue_.empty()) SetEvent(decision_queue_.front()->turn);

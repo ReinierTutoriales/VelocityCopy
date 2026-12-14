@@ -92,7 +92,13 @@ bool is_session_fatal(const std::int32_t code) noexcept {
     return code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_DISK_FULL)) ||
            code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_HANDLE_DISK_FULL)) ||
            code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED)) ||
-           code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_NOT_READY));
+           code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_NOT_READY)) ||
+           // A dropped network share or an exhausted quota fails every remaining
+           // file the same way; stop once instead of parking each one after its
+           // own network timeout.
+           code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_NETNAME_DELETED)) ||
+           code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_UNEXP_NET_ERR)) ||
+           code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_DISK_QUOTA_EXCEEDED));
 }
 
 bool is_already_gone(const std::error_code& ec) noexcept {
@@ -153,16 +159,40 @@ std::int32_t remove_empty_source_directories(
                     frame.cursor.increment(ec);
                     if (ec && !is_already_gone(ec)) return native_hresult(ec);
                     ec.clear();
-                    if (directory && !descend(child) && !is_already_gone(ec)) return native_hresult(ec);
+                    // A junction/symlink (reported as an item by the planner) or a
+                    // folder this user cannot open stays; its parent is then not
+                    // empty and stays too. Every file already moved, so this is
+                    // not a failure of the Move.
+                    if (directory && !descend(child) && !is_already_gone(ec) &&
+                        ec.value() != ERROR_CANT_ACCESS_FILE && ec.value() != ERROR_ACCESS_DENIED) {
+                        return native_hresult(ec);
+                    }
+                    ec.clear();
                 } else {
                     // Close enumeration before marking this pinned directory for deletion.
                     frame.cursor = {};
                     FILE_DISPOSITION_INFO disposition{TRUE};
-                    if (!SetFileInformationByHandle(frame.handle, FileDispositionInfo,
-                            &disposition, sizeof(disposition))) {
-                        const auto native = GetLastError();
-                        if (native != ERROR_DIR_NOT_EMPTY && native != ERROR_FILE_NOT_FOUND &&
-                            native != ERROR_PATH_NOT_FOUND) return HRESULT_FROM_WIN32(native);
+                    BOOL deleted = SetFileInformationByHandle(frame.handle, FileDispositionInfo,
+                        &disposition, sizeof(disposition));
+                    DWORD native = deleted ? ERROR_SUCCESS : GetLastError();
+                    if (native == ERROR_ACCESS_DENIED) {
+                        // NTFS refuses to delete a read-only folder (Explorer marks
+                        // folders customised in Properties). The pinned handle denies
+                        // rename, so the path still names this folder.
+                        FILE_BASIC_INFO basic{};
+                        if (GetFileInformationByHandleEx(frame.handle, FileBasicInfo, &basic, sizeof(basic)) &&
+                            (basic.FileAttributes & FILE_ATTRIBUTE_READONLY) != 0 &&
+                            SetFileAttributesW(frame.path.c_str(), basic.FileAttributes & ~FILE_ATTRIBUTE_READONLY)) {
+                            deleted = SetFileInformationByHandle(frame.handle, FileDispositionInfo,
+                                &disposition, sizeof(disposition));
+                            native = deleted ? ERROR_SUCCESS : GetLastError();
+                            if (!deleted) (void)SetFileAttributesW(frame.path.c_str(), basic.FileAttributes);
+                        }
+                    }
+                    // A folder that still cannot be deleted is left in place.
+                    if (!deleted && native != ERROR_DIR_NOT_EMPTY && native != ERROR_FILE_NOT_FOUND &&
+                        native != ERROR_PATH_NOT_FOUND && native != ERROR_ACCESS_DENIED) {
+                        return HRESULT_FROM_WIN32(native);
                     }
                     stack.pop_back();
                 }
@@ -545,15 +575,16 @@ JobResult JobExecutor::execute(
             if (!progress) {
                 return true;
             }
-            if (active && throttle) {
-                const ULONGLONG now = GetTickCount64();
-                const ULONGLONG prev = last_progress_tick_ms.load(std::memory_order_relaxed);
-                if (prev != 0 && now - prev < 16) {
-                    return true;
-                }
-            }
+            const auto too_soon = [&](ULONGLONG now) {
+                const auto prev = last_progress_tick_ms.load(std::memory_order_relaxed);
+                return prev != 0 && now - prev < 16;
+            };
+            if (active && throttle && too_soon(GetTickCount64())) return true;
             std::lock_guard callback_lock(callback_mutex);
-            last_progress_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
+            // Another worker may have published while we waited for the callback.
+            const auto now = GetTickCount64();
+            if (active && throttle && too_soon(now)) return true;
+            last_progress_tick_ms.store(now, std::memory_order_relaxed);
             // Single source of truth: the plan's per-item resolution state.
             const auto view = plan.resolution_view();
             const auto& outcomes = view.outcomes;
@@ -715,6 +746,7 @@ JobResult JobExecutor::execute(
                         }
 
                         bool first_file_progress = true;
+                        std::uint64_t last_attempt_bytes = 0;
                         while (!renamed) {
                             bool skip_requested = false;
                             const auto existing_policy =
@@ -737,7 +769,13 @@ JobResult JobExecutor::execute(
                                     file->destination_case_sensitive,
                                 },
                                 [&](const CopyProgress& file_progress) {
-                                    plan.record_attempt_bytes(file_id, file_progress.transferred_bytes);
+                                    // Polls and stream boundaries often repeat the byte count.
+                                    // A decrease (including a restart at zero) must still reach
+                                    // the plan. Always process controls, even on a stalled copy.
+                                    if (file_progress.transferred_bytes != last_attempt_bytes) {
+                                        plan.record_attempt_bytes(file_id, file_progress.transferred_bytes);
+                                        last_attempt_bytes = file_progress.transferred_bytes;
+                                    }
                                     if (skip_allowed && control.consume_skip(file_id)) {
                                         skip_requested = true;
                                         return CopyDecision::Skip;
@@ -844,6 +882,21 @@ JobResult JobExecutor::execute(
                                 // partial copy there is ours to discard.
                                 skip_allowed = true;
                                 resume_from_pause = false;
+                                // Same-volume Move: rename to the free name instead
+                                // of copying every byte (and needing room for a
+                                // second copy of the file).
+                                if (plan.operation() == FileOperation::Move &&
+                                    (cross_device_source_root.empty() ||
+                                     file->source.root_path() != cross_device_source_root)) {
+                                    const auto keep_both_rename = engine_.rename_file(
+                                        file->source, file->destination, ExistingDestinationPolicy::Fail,
+                                        &destination_lease, file->destination_case_sensitive, &source_lease);
+                                    if (keep_both_rename.success) {
+                                        renamed = true;
+                                        break;
+                                    }
+                                    source_lease.release_file();
+                                }
                                 continue;
                             }
                             if (!cancelled &&

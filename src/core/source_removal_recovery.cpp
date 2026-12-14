@@ -128,8 +128,18 @@ std::int32_t remove_verified_recovery_source(const SourceRemovalRecovery& recove
             return static_cast<std::int32_t>(HRESULT_FROM_WIN32(GetLastError()));
         if (!matches_pinned_file(destination.get(), recovery.destination_fingerprint))
             return static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_FILE_INVALID));
-        detail::Win32Handle source(CreateFileW(recovery.source.c_str(), DELETE | FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        // FILE_WRITE_ATTRIBUTES lets a read-only source be cleared on this same
+        // pinned handle; fall back without it where only delete is granted.
+        bool can_write_attributes = true;
+        HANDLE raw_source = CreateFileW(recovery.source.c_str(),
+            DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES,
+            FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (raw_source == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED) {
+            can_write_attributes = false;
+            raw_source = CreateFileW(recovery.source.c_str(), DELETE | FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        }
+        detail::Win32Handle source(raw_source);
         if (source.get() == INVALID_HANDLE_VALUE) {
             const auto native = GetLastError();
             return native == ERROR_FILE_NOT_FOUND ? S_OK :
@@ -138,8 +148,29 @@ std::int32_t remove_verified_recovery_source(const SourceRemovalRecovery& recove
         if (!matches_pinned_file(source.get(), recovery.source_fingerprint))
             return static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_FILE_INVALID));
         FILE_DISPOSITION_INFO disposition{TRUE};
-        return SetFileInformationByHandle(source.get(), FileDispositionInfo, &disposition, sizeof(disposition))
-            ? S_OK : static_cast<std::int32_t>(HRESULT_FROM_WIN32(GetLastError()));
+        if (SetFileInformationByHandle(source.get(), FileDispositionInfo, &disposition, sizeof(disposition))) return S_OK;
+        const auto native = GetLastError();
+        // Windows refuses to delete a read-only file. The copy is verified, so
+        // clear the bit like Explorer does (on the pinned handle, so it is the
+        // same file) and put it back if the delete still fails.
+        FILE_BASIC_INFO basic{};
+        if (native != ERROR_ACCESS_DENIED || !can_write_attributes ||
+            !GetFileInformationByHandleEx(source.get(), FileBasicInfo, &basic, sizeof(basic)) ||
+            (basic.FileAttributes & FILE_ATTRIBUTE_READONLY) == 0) {
+            return static_cast<std::int32_t>(HRESULT_FROM_WIN32(native));
+        }
+        const DWORD original = basic.FileAttributes;
+        FILE_BASIC_INFO writable{};
+        writable.FileAttributes = (original & ~FILE_ATTRIBUTE_READONLY) != 0
+            ? (original & ~FILE_ATTRIBUTE_READONLY) : FILE_ATTRIBUTE_NORMAL;
+        if (!SetFileInformationByHandle(source.get(), FileBasicInfo, &writable, sizeof(writable)))
+            return static_cast<std::int32_t>(HRESULT_FROM_WIN32(native));
+        if (SetFileInformationByHandle(source.get(), FileDispositionInfo, &disposition, sizeof(disposition))) return S_OK;
+        const auto retry_error = GetLastError();
+        FILE_BASIC_INFO restore{};
+        restore.FileAttributes = original;
+        (void)SetFileInformationByHandle(source.get(), FileBasicInfo, &restore, sizeof(restore));
+        return static_cast<std::int32_t>(HRESULT_FROM_WIN32(retry_error));
     } catch (const std::bad_alloc&) {
         return static_cast<std::int32_t>(E_OUTOFMEMORY);
     } catch (const std::system_error& error) {

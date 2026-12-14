@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -107,7 +107,15 @@ jobs:
               f"Source: {sha} ({tag}).\n"
               f"Windows CI passed on this exact commit (run {ci_run_id}).\n"
               f"Windows Package passed on this exact commit (run {run_id}); assets are that run's artifacts, not rebuilt or modified.\n")
-          subprocess.run(["gh", "release", "create", tag, *files, "--target", sha, "--title", f"VelocityCopy {tag}", "--notes-file", str(notes), "--latest"], check=True)
+          # Only the highest published version becomes "Latest"; publishing an
+          # older version later must not redirect releases/latest to it.
+          def semver(name):
+              m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", name or "")
+              return tuple(map(int, m.groups())) if m else None
+          published = [semver(r["tag_name"]) for r in api(f"repos/{repo}/releases?per_page=100") if not r["draft"]]
+          published = [v for v in published if v]
+          latest = "--latest" if not published or semver(tag) > max(published) else "--latest=false"
+          subprocess.run(["gh", "release", "create", tag, *files, "--target", sha, "--title", f"VelocityCopy {tag}", "--notes-file", str(notes), latest], check=True)
           release = api(f"repos/{repo}/releases/tags/{tag}")
           names = {a["name"] for a in release["assets"]}
           assert all(pathlib.Path(f).name in names for f in files), "Release asset verification failed"
