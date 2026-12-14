@@ -575,15 +575,16 @@ JobResult JobExecutor::execute(
             if (!progress) {
                 return true;
             }
-            if (active && throttle) {
-                const ULONGLONG now = GetTickCount64();
-                const ULONGLONG prev = last_progress_tick_ms.load(std::memory_order_relaxed);
-                if (prev != 0 && now - prev < 16) {
-                    return true;
-                }
-            }
+            const auto too_soon = [&](ULONGLONG now) {
+                const auto prev = last_progress_tick_ms.load(std::memory_order_relaxed);
+                return prev != 0 && now - prev < 16;
+            };
+            if (active && throttle && too_soon(GetTickCount64())) return true;
             std::lock_guard callback_lock(callback_mutex);
-            last_progress_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
+            // Another worker may have published while we waited for the callback.
+            const auto now = GetTickCount64();
+            if (active && throttle && too_soon(now)) return true;
+            last_progress_tick_ms.store(now, std::memory_order_relaxed);
             // Single source of truth: the plan's per-item resolution state.
             const auto view = plan.resolution_view();
             const auto& outcomes = view.outcomes;
@@ -745,6 +746,7 @@ JobResult JobExecutor::execute(
                         }
 
                         bool first_file_progress = true;
+                        std::uint64_t last_attempt_bytes = 0;
                         while (!renamed) {
                             bool skip_requested = false;
                             const auto existing_policy =
@@ -767,7 +769,13 @@ JobResult JobExecutor::execute(
                                     file->destination_case_sensitive,
                                 },
                                 [&](const CopyProgress& file_progress) {
-                                    plan.record_attempt_bytes(file_id, file_progress.transferred_bytes);
+                                    // Polls and stream boundaries often repeat the byte count.
+                                    // A decrease (including a restart at zero) must still reach
+                                    // the plan. Always process controls, even on a stalled copy.
+                                    if (file_progress.transferred_bytes != last_attempt_bytes) {
+                                        plan.record_attempt_bytes(file_id, file_progress.transferred_bytes);
+                                        last_attempt_bytes = file_progress.transferred_bytes;
+                                    }
                                     if (skip_allowed && control.consume_skip(file_id)) {
                                         skip_requested = true;
                                         return CopyDecision::Skip;

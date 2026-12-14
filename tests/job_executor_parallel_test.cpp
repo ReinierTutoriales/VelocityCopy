@@ -98,6 +98,15 @@ int wmain() {
         return 3;
     }
 
+    // Repeated stream notifications must not inflate physical I/O, and the
+    // final chunk of each worker must count even when UI updates are throttled.
+    const auto counters = plan.resolution_view().counters;
+    if (counters.bytes_written_physical != 4 * file_size ||
+        counters.resolution_weight != 4 * file_size) {
+        fs::remove_all(root, ec);
+        return 6;
+    }
+
     const auto final_snapshot = plan.snapshot();
     if (!final_snapshot.pending_files.empty() || !final_snapshot.active_files.empty()) {
         fs::remove_all(root, ec);
