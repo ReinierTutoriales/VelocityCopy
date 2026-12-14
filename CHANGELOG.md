@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.4 — 2026-12-14
+
+- Reduce repeated progress updates during parallel copies and refresh the pending queue less often while keeping active file progress visible.
+- Handle verified read-only sources during moves and use a rename when choosing Keep both on the same volume.
+- Refuse to replace symbolic links at the destination. Stop the transfer when a network share disconnects or a storage quota is exhausted.
+- Keep queued transfers from getting lost when a session ends. Close pending dialogs with their window and avoid retry prompts after cancellation.
+- Improve light and dark theme support, preserve High Contrast settings and give the progress bar an accessible name.
+- Improve handoff between running instances and avoid unnecessary restart prompts when upgrading with the Explorer extension loaded.
+
 ## 1.5.3 — 2026-11-30
 
 - Preserve existing queue rows when appending files and clear stale planning previews as the live queue takes over.
