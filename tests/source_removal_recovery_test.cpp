@@ -218,6 +218,18 @@ int run_test() {
         if (remove_verified_recovery_source(recovery) != S_OK || fs::exists(source) ||
             !fs::exists(destination)) return 38;
     }
+    // A verified read-only source is deleted like Explorer does; Windows refuses
+    // the plain delete disposition on read-only files.
+    {
+        const auto source = root / L"readonly" / L"source.txt";
+        const auto destination = root / L"readonly" / L"destination.txt";
+        write_text(source, "same");
+        write_text(destination, "same");
+        if (!SetFileAttributesW(source.c_str(), FILE_ATTRIBUTE_READONLY)) return 39;
+        const auto recovery = make_recovery(source, destination);
+        if (remove_verified_recovery_source(recovery) != S_OK || fs::exists(source) ||
+            !fs::exists(destination)) return 40;
+    }
 
     fs::remove_all(root, ec);
     return 0;

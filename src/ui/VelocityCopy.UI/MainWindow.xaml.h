@@ -65,6 +65,7 @@ struct MainWindow : MainWindowT<MainWindow> {
     [[nodiscard]] std::optional<velocitycopy::ActiveSession> SessionSnapshot();
     [[nodiscard]] bool IsVisibleForRouting() const noexcept;
     [[nodiscard]] HWND NativeOwner() const noexcept { return hwnd_; }
+    [[nodiscard]] bool IsClosing() const noexcept { return tray_exit_requested_ || session_ending_; }
     void MoveNativeWindow(int x, int y) noexcept;
     winrt::Windows::Foundation::IAsyncOperation<std::uint32_t> RequestDecisionAsync(velocitycopy::ui::DecisionOptions options);
     void OnDragEnter(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
@@ -438,6 +439,7 @@ private:
     bool recovery_prompt_active_{};
     std::uint64_t next_job_id_{1};
     std::uint64_t last_queue_completed_files_{};
+    std::uint64_t last_queue_refresh_ms_{};
     std::uint64_t current_file_id_{};
     PerformanceSamplingState performance_sampling_state_{PerformanceSamplingState::Idle};
     std::uint64_t last_performance_sample_ms_{};

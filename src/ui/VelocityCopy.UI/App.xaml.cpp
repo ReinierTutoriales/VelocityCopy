@@ -84,13 +84,22 @@ std::optional<std::pair<std::filesystem::path, std::wstring>> elevated_handoff_a
     return result;
 }
 
+// The handoff lives in the requesting user's %LOCALAPPDATA%\VelocityCopy.
+// When a standard user types an administrator's password at the UAC prompt,
+// the elevated process runs as that administrator, whose own data folder
+// differs; any <profile>\AppData\Local\VelocityCopy folder is accepted. The
+// content is still bound by the SHA-256 on the command line.
 bool handoff_in_app_data(const std::filesystem::path& file) noexcept {
     try {
-        const auto directory = velocitycopy::app_data_directory();
-        if (!directory) return false;
-        const auto expected = std::filesystem::weakly_canonical(*directory);
         const auto actual = std::filesystem::weakly_canonical(file.parent_path());
-        return _wcsicmp(expected.c_str(), actual.c_str()) == 0;
+        if (const auto directory = velocitycopy::app_data_directory()) {
+            const auto expected = std::filesystem::weakly_canonical(*directory);
+            if (_wcsicmp(expected.c_str(), actual.c_str()) == 0) return true;
+        }
+        const auto local = actual.parent_path();
+        return _wcsicmp(actual.filename().c_str(), L"VelocityCopy") == 0 &&
+            _wcsicmp(local.filename().c_str(), L"Local") == 0 &&
+            _wcsicmp(local.parent_path().filename().c_str(), L"AppData") == 0;
     } catch (...) {
         return false;
     }
@@ -115,7 +124,10 @@ bool is_startup_activation() noexcept {
     return has_argument(L"--startup");
 }
 
-bool deliver_to_primary(const velocitycopy::ShellRequest& request) noexcept {
+// ambiguous: the frame may have reached the primary even though no answer
+// came back, so the transfer may already be running.
+bool deliver_to_primary(const velocitycopy::ShellRequest& request, bool& ambiguous) noexcept {
+    ambiguous = false;
     // Generate once per activation, not per connection attempt. Replays carry
     // the same identity so the primary can recognize them.
     velocitycopy::ShellRequest identified;
@@ -132,7 +144,9 @@ bool deliver_to_primary(const velocitycopy::ShellRequest& request) noexcept {
     }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     do {
-        const auto result = velocitycopy::send_shell_request(identified, 250);
+        // Longer than the primary's 4 s admission wait, so a busy or cold-starting
+        // primary can still answer instead of leaving the outcome unknown.
+        const auto result = velocitycopy::send_shell_request(identified, 5000);
         if (result) return true;
 
         // Retry only failures known to have occurred before writing any frame.
@@ -144,6 +158,7 @@ bool deliver_to_primary(const velocitycopy::ShellRequest& request) noexcept {
             result.native_code == static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_SEM_TIMEOUT));
         if (result.delivery_ambiguous || !transient_connection_failure) {
             velocitycopy::log_diagnostic(L"shell: IPC delivery failed; ambiguous result not retried");
+            ambiguous = result.delivery_ambiguous;
             return false;
         }
         if (std::chrono::steady_clock::now() >= deadline) break;
@@ -461,6 +476,14 @@ winrt::Windows::Foundation::IAsyncAction App::DeliverConvertedJob(velocitycopy::
                 false,
             }));
             if (decision.choice == velocitycopy::ui::DecisionChoice::Cancel) {
+                // The question closes with its window when that copy finishes or
+                // is closed; the paste itself was not declined, so start it alone.
+                auto* owner_now = find_window(route.window_id);
+                if (owner_now == nullptr || owner_now->IsClosing()) {
+                    velocitycopy::log_diagnostic(L"shell: routing window closed; starting the paste separately");
+                    route.decision = velocitycopy::RouteDecision::StartNew;
+                    break;
+                }
                 velocitycopy::log_diagnostic(L"shell: routing decision cancelled");
                 co_return;
             }
@@ -694,6 +717,13 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&) {
         }
         return;
     }
+    if (elevated_handoff_arguments()) {
+        // A rejected handoff must not fall through to a normal (elevated)
+        // primary instance; the requesting window reports the failure.
+        velocitycopy::log_diagnostic(L"elevation: handoff rejected");
+        Microsoft::UI::Xaml::Application::Current().Exit();
+        return;
+    }
 
     const bool startup_activation = is_startup_activation();
     const auto initial_request = inherited_shell_request();
@@ -711,21 +741,81 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&) {
 
     if (!instance_->primary()) {
         bool delivered = true;
+        bool ambiguous = false;
         if (initial_request) {
-            delivered = deliver_to_primary(*initial_request);
+            delivered = deliver_to_primary(*initial_request, ambiguous);
         } else if (!startup_activation) {
             velocitycopy::ShellRequest open{};
             open.action = velocitycopy::ShellAction::OpenVelocityCopy;
-            delivered = deliver_to_primary(open);
+            delivered = deliver_to_primary(open, ambiguous);
         }
         if (!delivered && !startup_activation) {
             show_activation_error(
-                initial_request
-                    ? L"VelocityCopy is running but did not respond. The transfer was not started."
-                    : L"VelocityCopy is running but did not respond.");
+                !initial_request
+                    ? L"VelocityCopy is running but did not respond."
+                    : ambiguous
+                        ? L"VelocityCopy did not confirm the transfer. It may have started: check VelocityCopy before trying again."
+                        : L"VelocityCopy is running but did not respond. The transfer was not started.");
         }
         Microsoft::UI::Xaml::Application::Current().Exit();
         return;
+    }
+
+    auto deliver = [weak = get_weak()](const velocitycopy::ShellRequest& request) {
+        if (auto self = weak.get()) self->DeliverShellRequest(request);
+    };
+
+    // Listen before the window and tray are built: a second launch or an
+    // Explorer drop during a cold start (WinUI initialisation can take
+    // seconds right after logon) waits in the pipe instead of timing out.
+    // Requests are admitted on the dispatcher, after this function returns.
+    server_ = std::make_shared<velocitycopy::ShellIpcServer>();
+    if (!server_->valid()) {
+        velocitycopy::log_diagnostic(L"shell: IPC server could not be created");
+        server_.reset();
+    } else {
+        const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        auto server = server_;
+        ipc_thread_ = std::jthread(
+            [server, dispatcher, deliver = std::move(deliver)](std::stop_token stop_token) mutable {
+                while (!stop_token.stop_requested() && !server->stopping()) {
+                    auto request = server->receive_and_ack([&](const velocitycopy::ShellRequest& incoming) {
+                        auto promise = std::make_shared<std::promise<bool>>();
+                        auto future = promise->get_future();
+                        // 0 = queued, 1 = admitting, 2 = abandoned. A request the
+                        // sender was told was refused must never start later.
+                        auto state = std::make_shared<std::atomic_int>(0);
+                        if (!dispatcher.TryEnqueue([deliver, incoming, promise, state]() mutable {
+                            int queued = 0;
+                            if (!state->compare_exchange_strong(queued, 1)) {
+                                promise->set_value(false);
+                                return;
+                            }
+                            try {
+                                if (auto self = App::Instance()) promise->set_value(self->AdmitShellRequest(incoming));
+                                else promise->set_value(false);
+                            } catch (...) { promise->set_value(false); }
+                        })) return false;
+                        if (future.wait_for(std::chrono::seconds(4)) != std::future_status::ready) {
+                            int queued = 0;
+                            if (state->compare_exchange_strong(queued, 2)) return false;
+                            // Admission already started: report its real outcome.
+                        }
+                        return future.get();
+                    });
+                    if (!request) {
+                        if (stop_token.stop_requested() || server->stopping()) return;
+                        continue;
+                    }
+                    if (request->version == 2 && !dispatcher.TryEnqueue([deliver, value = std::move(*request)]() mutable {
+                        deliver(value);
+                    })) {
+                        velocitycopy::log_diagnostic(L"shell: IPC request rejected because UI dispatcher is unavailable");
+                        server->stop();
+                        return;
+                    }
+                }
+            });
     }
 
     auto main_window = CreateMainWindow();
@@ -751,50 +841,10 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&) {
         }
     }
 
-    auto deliver = [weak = get_weak()](const velocitycopy::ShellRequest& request) {
-        if (auto self = weak.get()) self->DeliverShellRequest(request);
-    };
-
     if (initial_request) {
-        deliver(*initial_request);
+        DeliverShellRequest(*initial_request);
     }
 
-    server_ = std::make_shared<velocitycopy::ShellIpcServer>();
-    if (!server_->valid()) {
-        server_.reset();
-        return;
-    }
-
-    const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
-    auto server = server_;
-    ipc_thread_ = std::jthread(
-        [server, dispatcher, deliver = std::move(deliver)](std::stop_token stop_token) mutable {
-            while (!stop_token.stop_requested() && !server->stopping()) {
-                auto request = server->receive_and_ack([&](const velocitycopy::ShellRequest& incoming) {
-                    auto promise = std::make_shared<std::promise<bool>>();
-                    auto future = promise->get_future();
-                    if (!dispatcher.TryEnqueue([deliver, incoming, promise]() mutable {
-                        try {
-                            if (auto self = App::Instance()) promise->set_value(self->AdmitShellRequest(incoming));
-                            else promise->set_value(false);
-                        } catch (...) { promise->set_value(false); }
-                    })) return false;
-                    if (future.wait_for(std::chrono::seconds(4)) != std::future_status::ready) return false;
-                    return future.get();
-                });
-                if (!request) {
-                    if (stop_token.stop_requested() || server->stopping()) return;
-                    continue;
-                }
-                if (request->version == 2 && !dispatcher.TryEnqueue([deliver, value = std::move(*request)]() mutable {
-                    deliver(value);
-                })) {
-                    velocitycopy::log_diagnostic(L"shell: IPC request rejected because UI dispatcher is unavailable");
-                    server->stop();
-                    return;
-                }
-            }
-        });
     if (!explorer_paste_.start()) {
         velocitycopy::log_diagnostic(L"Explorer keyboard integration could not start");
         ShowPrimaryWindowError();

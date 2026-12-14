@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "App.xaml.h"
 
 using namespace winrt;
 
@@ -112,9 +113,14 @@ void MainWindow::EnqueueAppend(
 
     auto weak = get_weak();
     auto dispatcher = dispatcher_;
+    // Kept to re-route the request if the session stops accepting it while it
+    // is still being planned (a large tree on a share can take longer than the
+    // append gate waits).
+    auto unplanned_job = job;
     (void)append_planner_.enqueue(
         std::move(job),
-        [weak, dispatcher, target_plan, target_control, target_gate](velocitycopy::JobPlanningResult result) mutable {
+        [weak, dispatcher, target_plan, target_control, target_gate,
+         unplanned_job = std::move(unplanned_job)](velocitycopy::JobPlanningResult result) mutable {
             auto release_reservation = [&]() {
                 std::lock_guard gate_lock(target_gate->mutex);
                 if (target_gate->planning_count != 0) --target_gate->planning_count;
@@ -152,7 +158,30 @@ void MainWindow::EnqueueAppend(
                 if (target_gate->planning_count != 0) --target_gate->planning_count;
                 target_gate->condition.notify_all();
             }
-            if (!committed) return;
+            if (!committed) {
+                // The session drained or stopped while this was planned. Unless the
+                // person cancelled it, the paste was never declined: run it next in
+                // this window, or on its own once this window is closing.
+                if (!target_control || target_control->directive() == velocitycopy::ExecutionDirective::Cancel) return;
+                (void)dispatcher.TryEnqueue([weak, job = std::move(unplanned_job)]() mutable {
+                    auto self = weak.get();
+                    if (self && !self->IsClosing()) {
+                        self->AppendTransfer(std::move(job));
+                        if (!self->HasActiveTransfer()) self->StartNextQueuedSession();
+                        return;
+                    }
+                    if (auto* app = App::Instance()) {
+                        velocitycopy::ShellRequest request{};
+                        request.action = velocitycopy::ShellAction::Transfer;
+                        request.sources = std::move(job.sources);
+                        request.destination = std::move(job.destination);
+                        request.layout = job.layout;
+                        request.operation = job.operation;
+                        app->DeliverShellRequest(request);
+                    }
+                });
+                return;
+            }
 
             (void)dispatcher.TryEnqueue([weak, target_plan, target_control, target_gate, append_result]() mutable {
                 if (auto self = weak.get()) {

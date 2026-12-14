@@ -683,7 +683,13 @@ void MainWindow::ApplySnapshot(const velocitycopy::UiSnapshot& snapshot) {
 
     ObservePerformanceSample(snapshot.bytes_per_second);
 
-    if (expanded_ && snapshot.completed_files != last_queue_completed_files_) {
+    // Many small files finish several per snapshot; rebuilding the pending page
+    // (with its forced layout pass) at most twice a second keeps the UI thread
+    // free. FinishCopy refreshes it once more with the final state.
+    const auto now = GetTickCount64();
+    if (expanded_ && snapshot.completed_files != last_queue_completed_files_ &&
+        now - last_queue_refresh_ms_ >= 500) {
+        last_queue_refresh_ms_ = now;
         last_queue_completed_files_ = snapshot.completed_files;
         RefreshQueue();
     } else if (expanded_) {
@@ -697,6 +703,13 @@ void MainWindow::FinishCopy(const velocitycopy::JobResult& original_result) {
     deferred_same_destination_jobs_.clear();
 
     if (result.stopped && cancel_requested_.load(std::memory_order_relaxed)) {
+        result = {false, true, static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED)), false};
+    }
+    // The window was closed (X) while the worker was finishing: a stop,
+    // conflict, parked failure or error would otherwise leave a hidden window
+    // waiting on a decision nobody can see. Closing the window cancels.
+    if (tray_exit_requested_ && !session_ending_ && !result.cancelled &&
+        (!result.success || result.stopped || result.destination_conflict || result.parked_files != 0)) {
         result = {false, true, static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED)), false};
     }
 
@@ -755,7 +768,9 @@ void MainWindow::FinishCopy(const velocitycopy::JobResult& original_result) {
         return;
     }
 
-    if (result.parked_files != 0 && live_plan_) {
+    // A cancelled session reports its parked items too; Cancel must not turn
+    // into a Retry question.
+    if (result.parked_files != 0 && !result.cancelled && live_plan_) {
         stop_requested_ = false;
         interrupted_session_ = InterruptedSessionState::Decision;
         pending_resume_ = {};
@@ -950,7 +965,8 @@ void MainWindow::FinishCopy(const velocitycopy::JobResult& original_result) {
             }
         } catch (...) {
         }
-        if (completed_with_issues) {
+        if (completed_with_issues && !tray_exit_requested_) {
+            // A window the person already closed has no surface left to keep.
             // Keep the terminal surface visible so per-item failures/skips cannot
             // masquerade as a clean transfer that immediately disappears.
             return;

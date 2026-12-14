@@ -53,6 +53,10 @@ ShowUninstDetails show
 ; login (HKCU\...\Run below), and the person has to go find the Start Menu
 ; shortcut themselves to run it the first time. Offer to launch immediately
 ; instead, checked by default like a normal installer.
+; An upgrade while Explorer holds VelocityCopy.Shell.dll schedules its delete
+; for the next restart, which sets the reboot flag. Without this the finish
+; page would replace "Start VelocityCopy" with a preselected "Reboot now".
+!define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchVelocityCopyAsUser
 !define MUI_FINISHPAGE_RUN_TEXT "$(FinishRunText)"
@@ -273,5 +277,7 @@ Section "Uninstall"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\VelocityCopy"
-  RMDir /r "$INSTDIR"
+  ; Explorer keeps VelocityCopy.Shell.dll mapped after any right-drag; what
+  ; cannot be deleted now is removed at the next restart.
+  RMDir /r /REBOOTOK "$INSTDIR"
 SectionEnd

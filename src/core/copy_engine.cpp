@@ -442,6 +442,16 @@ CopyResult CopyEngine::copy_file(
         parameters.pProgressRoutine = copy_progress_routine;
         parameters.pvCallbackContext = &callback_context;
 
+        // CopyFile2 follows a symbolic link at the destination name and would
+        // overwrite the file it points to, outside the destination tree. Like the
+        // junctions the planner rejects, a linked destination is not replaced.
+        if (options.existing_destination == ExistingDestinationPolicy::Replace) {
+            const DWORD existing = GetFileAttributesW(target.c_str());
+            if (existing != INVALID_FILE_ATTRIBUTES && (existing & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+                return {false, static_cast<std::int32_t>(HRESULT_FROM_WIN32(ERROR_CANT_ACCESS_FILE))};
+            }
+        }
+
         const auto copy = [&]() {
             callback_context.reset_metadata();
             return CopyFile2(
@@ -451,9 +461,16 @@ CopyResult CopyEngine::copy_file(
         };
         HRESULT result = copy();
         if (result == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED) && !callback_context.callback_failed &&
-            options.existing_destination == ExistingDestinationPolicy::Replace &&
-            clear_replace_blocking_attributes(target)) {
-            result = copy();
+            options.existing_destination == ExistingDestinationPolicy::Replace) {
+            const DWORD original = GetFileAttributesW(target.c_str());
+            if (clear_replace_blocking_attributes(target)) {
+                result = copy();
+                // The denial had another cause: leave the kept file as it was.
+                if (FAILED(result) && original != INVALID_FILE_ATTRIBUTES &&
+                    GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    (void)SetFileAttributesW(target.c_str(), original);
+                }
+            }
         }
         for (const DWORD delay : kTransientRetryDelaysMs) {
             if (!is_transient_lock(result) || callback_context.callback_failed) break;
@@ -557,12 +574,16 @@ CopyResult CopyEngine::rename_file(
             return {true, static_cast<std::int32_t>(S_OK)};
         }
         DWORD error = GetLastError();
-        if (error == ERROR_ACCESS_DENIED && existing_destination == ExistingDestinationPolicy::Replace &&
-            clear_replace_blocking_attributes(target)) {
-            if (perform_rename() != FALSE) {
-                return {true, static_cast<std::int32_t>(S_OK)};
+        if (error == ERROR_ACCESS_DENIED && existing_destination == ExistingDestinationPolicy::Replace) {
+            const DWORD original = GetFileAttributesW(target.c_str());
+            if (clear_replace_blocking_attributes(target)) {
+                if (perform_rename() != FALSE) {
+                    return {true, static_cast<std::int32_t>(S_OK)};
+                }
+                error = GetLastError();
+                // The denial had another cause: leave the kept file as it was.
+                (void)SetFileAttributesW(target.c_str(), original);
             }
-            error = GetLastError();
         }
         return {false, static_cast<std::int32_t>(HRESULT_FROM_WIN32(error))};
     } catch (const std::bad_alloc&) {
